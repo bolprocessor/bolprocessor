@@ -768,6 +768,9 @@ int check_stop_instructions(unsigned long time) {
 	int j, instr, mssg;
 	unsigned long thisscripttime;
 	unsigned char midiData[4];
+	char waits[400]; // Description of the waits, displayed by produce.php, see ShowWait()
+
+	waits[0] = '\0';
 	for(j=1; j <= Jinscript; j++) {
 	//	BPPrintMessage(0,odInfo,"((*p_INscript)[%d]).chan = %d\n",j,((*p_INscript)[j]).chan);
 		if(((*p_INscript)[j]).chan == -1) continue;
@@ -812,7 +815,9 @@ int check_stop_instructions(unsigned long time) {
 			}
 		Notify(Message,0); // It should be 1 but the "OK" button is problematic on Windows
 		strcpy(Message,"");
+		DescribeWait(instr,((*p_INscript)[j]).key,((*p_INscript)[j]).chan,waits,sizeof(waits));
 		}
+	ShowWait(waits);
 	for(j=1; j <= Joutscript; j++) {
 		if(((*p_OUTscript)[j]).chan == -1) continue;
 		instr = ((*p_OUTscript)[j]).scriptline;

@@ -869,8 +869,9 @@ static int CsRTScripts(void) {
 	//   Notes sounding go on, and lines dated at or after the script have not been sent (CsRTBarrier()).
 	UInt64 now, resume;
 	unsigned long t, date;
-	int j, instr, result;
+	int j, k, instr, result;
 	unsigned char midiData[4];
+	char waits[400]; // Description of the waits, displayed by produce.php, see ShowWait()
 
 	if(!CsRTStarted) return OK;
 	now = getClockTime();
@@ -911,6 +912,15 @@ static int CsRTScripts(void) {
 		if(!rtMIDI && instr != 46 && instr != 47) BPPrintMessage(0,odWarning,"=> %s, but MIDI input is not active: only STOP can end this wait\n",Message);
 		Notify(Message,0);
 		strcpy(Message,"");
+		// Other waits due at this date may end this one (e.g. two notes), so they are all displayed
+		waits[0] = '\0';
+		for(k = j; k <= Jinscript; k++) {
+			if((*p_INscript)[k].chan == -1 || !CsRTWaitInstruction((*p_INscript)[k].scriptline)) continue;
+			if((*p_INscript)[k].time > t) continue;
+			DescribeWait((*p_INscript)[k].scriptline,(*p_INscript)[k].key,(*p_INscript)[k].chan,waits,sizeof(waits));
+			}
+		if(waits[0] != '\0' && !rtMIDI && instr != 46 && instr != 47) strncat(waits," (MIDI input is not active: only STOP can end this wait)",sizeof(waits) - strlen(waits) - 1);
+		ShowWait(waits);
 		while(StopPlay) {
 			if((result = stop(1,"CsRTScripts")) != OK) return result;
 			CsRTSleep(10L);

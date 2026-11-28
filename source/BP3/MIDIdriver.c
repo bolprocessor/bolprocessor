@@ -1381,6 +1381,7 @@ int ListenToEvents() {
 	int r = OK;
 	if(EmergencyExit || Panic) return ABORT;
 	CheckSpaceBar(); // _script(Wait for Space)
+	CheckWaitEnd(); // Other waits, see ShowWait()
 	if(!Interactive) return r;
     #if defined(__linux__)
 		snd_seq_event_t* ev = NULL;

@@ -52,6 +52,8 @@ char ContinuefileName[500] = {0};
 char TimefileName[500] = {0};
 char SpacefileName[500] = {0}; // Created by produce.php when the space bar is pressed, see CheckSpaceBar()
 char WaitSpacefileName[500] = {0}; // Created by the console while it waits for the space bar, so that produce.php can say so
+char WaitfileName[500] = {0}; // Created by the console while it waits for a note, MIDI Start, Continue or Stop, or forever, see ShowWait()
+static int WaitShown = FALSE;
 int KeepTimeFile = FALSE; // Set when the performance is stopped, so that produce.php can display its date
 
 // function prototypes
@@ -364,6 +366,7 @@ CLEANUP:
 //	else BPPrintMessage(0,odError, "=> result was: %d\n",result);
 	if(strlen(TimefileName) > 0 && !KeepTimeFile) remove(TimefileName);
 	if(strlen(WaitSpacefileName) > 0) remove(WaitSpacefileName);
+	if(strlen(WaitfileName) > 0) remove(WaitfileName);
 	CreateDoneFile();
 	free(eventStack);
 	return EXIT_SUCCESS;
@@ -444,6 +447,9 @@ void CreateStopFile(void) {
 				snprintf(WaitSpacefileName,sizeof(WaitSpacefileName),"%s_waitspace",thefile);
 				remove(SpacefileName);
 				remove(WaitSpacefileName);
+				// Waits for a note, MIDI Start, Continue or Stop, or forever: see ShowWait()
+				snprintf(WaitfileName,sizeof(WaitfileName),"%s_wait",thefile);
+				remove(WaitfileName);
 				}
 			else BPPrintMessage(0,odError, "=> Memory allocation failed for new_thefile in CreateStopFile()\n");
 			free(thefile);
@@ -2024,6 +2030,49 @@ static int KeyboardSpace(void) {
 		}
 #endif
 	return FALSE;
+	}
+
+void DescribeWait(int instr,int key,int chan,char* line,size_t size) {
+	// Appends to 'line' the description of a wait instruction other than Wait for Space, which has its own file (see CheckSpaceBar())
+	// Several waits starting at the same date are joined with "or", since any of them ends the wait
+	char what[200], note[100];
+	switch(instr) {
+		case 97: // Wait for a note
+			PrintThisNote(0,key,chan,0,note);
+			my_sprintf(what,"note %s",note);
+			break;
+		case 67: strcpy(what,"MIDI Start"); break;
+		case 66: strcpy(what,"MIDI Continue"); break;
+		case 128: strcpy(what,"MIDI Stop"); break;
+		case 47: strcpy(what,"ever (only STOP can end it)"); break;
+		default: return;
+		}
+	if(strstr(line,what) != NULL) return; // Already there
+	if(line[0] != '\0') strncat(line," or ",size - strlen(line) - 1);
+	strncat(line,what,size - strlen(line) - 1);
+	return;
+	}
+
+void ShowWait(char* line) {
+	// Called when the performance stops on wait instructions described by DescribeWait() (2026-11-28).
+	// Creates the '_wait' file with the text of 'line', which time_poll.php sends to produce.php, so that the window of the performance displays it.
+	// The file is deleted by CheckWaitEnd() as soon as the performance resumes.
+	FILE* ptr;
+	if(line[0] == '\0' || strlen(WaitfileName) == 0) return;
+	ptr = my_fopen(1,WaitfileName,"w");
+	if(ptr == NULL) return;
+	fprintf(ptr,"%s\n",line);
+	my_fclose(ptr);
+	WaitShown = TRUE;
+	return;
+	}
+
+void CheckWaitEnd(void) {
+	// Called by ListenToEvents(): deletes the '_wait' file created by ShowWait() once the performance has resumed
+	if(!WaitShown || StopPlay) return;
+	WaitShown = FALSE;
+	if(strlen(WaitfileName) > 0) remove(WaitfileName);
+	return;
 	}
 
 void CheckSpaceBar(void) {
