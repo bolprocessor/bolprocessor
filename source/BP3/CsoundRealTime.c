@@ -63,6 +63,13 @@
 // 'freq' is in Hz (scales included), 'duration' in seconds, 'velocity' 0-127 and 'channel' 1-16 are those of the MIDI note,
 // and the named values are those sent to SuperCollider SynthDefs (vol, vol2, vel, pan, pan2, mod, mod2, bend, bend2, parameters...).
 
+// Real-time OSC with sounds of Csound (2026-11-29)
+// With "--osc-csound port" as well, the "i" and "f" lines of the score are also sent to a real-time Csound server listening to this UDP port
+// of this computer, as with "--csoundrt", so that its orchestra makes sounds of the movements of a robot: "robot_horse.orc" plays hoofbeats
+// when a knee of "-cs.Horse" straightens. Only the lines of the instruments listed by "--osc-csound-instr" are sent, those defined
+// by the orchestra (listed by produce.php), and they are started "--osc-csound-advance" ms earlier, the time of the output buffer of Csound.
+// The dates of the OSC messages are the reference: a late Csound line is not delayed. Stop, pause and panic also turn off these instruments.
+
 // Option "--rt-dump file" (2026-11-22)
 // With --csoundrt, --scrt or --osc, messages are written to 'file' as text instead of being sent, one per line preceded by its date
 // in the score (seconds): "$i1 ..." lines for Csound, decoded OSC messages for SuperCollider and OSC (bundles without their time tags,
@@ -164,7 +171,18 @@ typedef struct {
 static CsRTMidiEvent* CsRTMidiQueue = NULL;	// silent MIDI notes waiting for their date, sorted by date (note 22)
 static long CsRTMidiSize = 0L, CsRTMidiMax = 0L;
 
+static struct sockaddr_in OSCCsoundAddress;	// 2026-11-29 real-time OSC with option "--osc-csound": the Csound server
+static CsRTEvent* OSCCsoundQueue = NULL;	// lines waiting to be sent to Csound, sorted by date (those sent are in CsRTSent)
+static long OSCCsoundQueueSize = 0L, OSCCsoundQueueMax = 0L;
+
 static int CsRTSend(const char* message);
+static int CsRTSendTo(const char* message,struct sockaddr_in* p_address,int port);
+static int OSCCsoundOn(void);
+static int OSCCsoundEligible(int instrument);
+static void OSCCsoundPush(double time,const char* head,const char* rest);
+static int OSCCsoundSendDue(UInt64 now,double barrier,double until);
+static void CsRTStopCsound(struct sockaddr_in* p_address,int port);
+static UInt64 CsRTDateToClock(double date);
 static void CsRTLine(char* line);
 static int CsRTPush(CsRTEvent** p_list,long* p_size,long* p_max,CsRTEvent* p_e,int sorted);
 static void CsRTFreeEvent(CsRTEvent* p_e);
@@ -252,8 +270,14 @@ int CsRTOpen(void) {
 		CsRTAddress.sin_addr = ((struct sockaddr_in*) result->ai_addr)->sin_addr;
 		freeaddrinfo(result);
 		}
+	if(OSCCsoundOn()) {
+		memset(&OSCCsoundAddress,0,sizeof(OSCCsoundAddress));
+		OSCCsoundAddress.sin_family = AF_INET;
+		OSCCsoundAddress.sin_port = htons((unsigned short) OSCCsoundPort);
+		OSCCsoundAddress.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // 127.0.0.1
+		}
 START:
-	CsRTQueueSize = CsRTSentSize = CsRTMidiSize = 0L;
+	CsRTQueueSize = CsRTSentSize = CsRTMidiSize = OSCCsoundQueueSize = 0L;
 	CsRTPendingLength = 0;
 	CsRTStarted = FALSE;
 	CsRTLastEnd = 0.;
@@ -266,6 +290,9 @@ START:
 	else if(OSCRT)
 		BPPrintMessage(0,odInfo,"Real-time OSC: sending notes to UDP port %d of %s\n",CsoundRTport,SuperColliderHost);
 	else BPPrintMessage(0,odInfo,"Real-time Csound: sending score lines to UDP port %d of this computer\n",CsoundRTport);
+	if(OSCCsoundOn())
+		BPPrintMessage(0,odInfo,"Real-time OSC: also sending the score lines of %s%s to Csound on UDP port %d of this computer\n",
+			(OSCCsoundInstruments == NULL) ? "all instruments" : "instruments ",(OSCCsoundInstruments == NULL) ? "" : OSCCsoundInstruments,OSCCsoundPort);
 	OSCNoteId = 0;
 	return OK;
 	}
@@ -287,8 +314,11 @@ void CsRTClose(void) {
 		}
 	for(i = 0; i < CsRTQueueSize; i++) CsRTFreeEvent(&CsRTQueue[i]);
 	for(i = 0; i < CsRTSentSize; i++) CsRTFreeEvent(&CsRTSent[i]);
+	for(i = 0; i < OSCCsoundQueueSize; i++) CsRTFreeEvent(&OSCCsoundQueue[i]);
 	free(CsRTQueue); CsRTQueue = NULL;
 	free(CsRTSent); CsRTSent = NULL;
+	free(OSCCsoundQueue); OSCCsoundQueue = NULL;
+	OSCCsoundQueueSize = OSCCsoundQueueMax = 0L;
 	free(CsRTPending); CsRTPending = NULL;
 	free(CsRTMidiQueue); CsRTMidiQueue = NULL;
 	CsRTMidiSize = CsRTMidiMax = 0L;
@@ -368,6 +398,16 @@ static void CsRTLine(char* line) {
 	if(end == q) return;
 	duration = strtod(end,&p); // p3
 	if(p == end) duration = 0.;
+	if(OSCCsoundOn() && (type == 'f' || OSCCsoundEligible((int) floor(instrument)))) {
+		// 2026-11-29 Option "--osc-csound": a copy of the line for Csound, with the type followed by p1 without spaces, e.g. "i6"
+		char head[64];
+		size_t k = 0;
+		head[k++] = type;
+		for(p = line + 1; p < q && k < sizeof(head) - 1; p++)
+			if(*p != ' ' && *p != '\t') head[k++] = *p;
+		head[k] = '\0';
+		OSCCsoundPush(time,head,end);
+		}
 	if((SuperColliderRT || OSCRT) && type == 'f') { // 2026-11-21 Function tables are not sent: they are kept and sent as envelopes with the notes using them (2026-11-23 also in real-time OSC, see OSCPushEnvelopes())
 		SCRTStoreTable((int) floor(instrument),q); // The fields after p1
 		return;
@@ -508,6 +548,12 @@ static void CsRTFreeEvent(CsRTEvent* p_e) {
 
 // note 9
 static int CsRTSend(const char* message) {
+	return CsRTSendTo(message,&CsRTAddress,CsoundRTport);
+	}
+
+
+static int CsRTSendTo(const char* message,struct sockaddr_in* p_address,int port) {
+	// Send a text message to Csound at this address (real-time Csound, or real-time OSC with option "--osc-csound")
 	size_t length;
 	length = strlen(message);
 	// note 18
@@ -520,12 +566,95 @@ static int CsRTSend(const char* message) {
 		fprintf(CsRTDump,"%.4f %s\n",CsRTDumpDate,message);
 		return OK;
 		}
-	if(sendto(CsRTSocket,message,(int) length,0,(struct sockaddr*) &CsRTAddress,sizeof(CsRTAddress)) < 0) {
+	if(sendto(CsRTSocket,message,(int) length,0,(struct sockaddr*) p_address,sizeof(*p_address)) < 0) {
 		if(CsRTSaidError++ < 5)
-			BPPrintMessage(0,odError,"=> Could not send a message to Csound on UDP port %d\n",CsoundRTport);
+			BPPrintMessage(0,odError,"=> Could not send a message to Csound on UDP port %d\n",port);
 		return MISSED;
 		}
 	if(CsoundTrace) BPPrintMessage(0,odInfo,"Csound <- %.200s\n",message);
+	return OK;
+	}
+
+
+// 2026-11-29 Real-time OSC with option "--osc-csound"
+static int OSCCsoundOn(void) {
+	return (OSCRT && OSCCsoundPort > 0);
+	}
+
+
+static int OSCCsoundEligible(int instrument) {
+	// TRUE if the lines of this instrument are sent to Csound: all, or those listed by option "--osc-csound-instr"
+	const char* p;
+	if(OSCCsoundInstruments == NULL) return TRUE;
+	p = OSCCsoundInstruments;
+	while(*p != '\0') {
+		if(isdigit((unsigned char) *p) && atoi(p) == instrument) return TRUE;
+		while(*p != '\0' && *p != ',') p++;
+		if(*p == ',') p++;
+		}
+	return FALSE;
+	}
+
+
+static void OSCCsoundPush(double time,const char* head,const char* rest) {
+	// Queue a copy of a score line for Csound
+	CsRTEvent e;
+	e.time = time;
+	e.target = 0.;
+	e.osc = NULL;
+	e.osclength = 0;
+	e.head = (char*) malloc(strlen(head) + 1);
+	e.rest = (char*) malloc(strlen(rest) + 1);
+	if(e.head == NULL || e.rest == NULL) {
+		free(e.head); free(e.rest);
+		BPPrintMessage(0,odError,"=> Out of memory in OSCCsoundPush()\n");
+		return;
+		}
+	strcpy(e.head,head);
+	strcpy(e.rest,rest);
+	if(CsRTPush(&OSCCsoundQueue,&OSCCsoundQueueSize,&OSCCsoundQueueMax,&e,TRUE) != OK) CsRTFreeEvent(&e);
+	return;
+	}
+
+
+static int OSCCsoundSendDue(UInt64 now,double barrier,double until) {
+	// Send to Csound the lines whose date, minus OSCCsoundAdvance, is less than CSRT_LOOKAHEAD seconds away.
+	// With "--rt-dump", the lines dated up to 'until', written before the OSC messages of the same date.
+	// A late line is started at once: the dates of the OSC messages are the reference (see CsRTSendDue())
+	double delay;
+	long sent;
+	char* message;
+	size_t length;
+	CsRTEvent e;
+	sent = 0L;
+	while(sent < OSCCsoundQueueSize) {
+		e = OSCCsoundQueue[sent];
+		if(CsRTDump != NULL) {
+			if(e.time > until) break;
+			CsRTDumpDate = e.time;
+			now = CsRTDateToClock(e.time - OSCCsoundAdvance / 1000.);
+			}
+		if(barrier >= 0. && e.time >= barrier - 0.0005) break; // note 20
+		delay = ((double) CsRTDateToClock(e.time - OSCCsoundAdvance / 1000.) - (double) now) / 1000000.;
+		if(delay > CSRT_LOOKAHEAD) break;
+		if(delay < 0.) delay = 0.;
+		length = strlen(e.head) + strlen(e.rest) + 32;
+		message = (char*) malloc(length);
+		if(message == NULL) {
+			BPPrintMessage(0,odError,"=> Out of memory in OSCCsoundSendDue()\n");
+			return ABORT;
+			}
+		snprintf(message,length,"$%s %.4f%s",e.head,delay,e.rest);
+		CsRTSendTo(message,&OSCCsoundAddress,OSCCsoundPort);
+		free(message);
+		sent++;
+		e.target = e.time - OSCCsoundAdvance / 1000.; // Sent again after a pause if not yet started (CsRTSent is not used otherwise by real-time OSC)
+		if(CsRTDump != NULL || CsRTPush(&CsRTSent,&CsRTSentSize,&CsRTSentMax,&e,FALSE) != OK) CsRTFreeEvent(&e);
+		}
+	if(sent > 0L) {
+		memmove(&OSCCsoundQueue[0],&OSCCsoundQueue[sent],(size_t)(OSCCsoundQueueSize - sent) * sizeof(CsRTEvent));
+		OSCCsoundQueueSize -= sent;
+		}
 	return OK;
 	}
 
@@ -562,6 +691,7 @@ static int CsRTSendDue(void) {
 		if(CsRTDump != NULL) {
 			// Option "--rt-dump": every line is written at once, with its date
 			CsRTDumpMidiUntil(e.time); // Ticks of the time base dated before this line
+			if(OSCCsoundOn() && OSCCsoundSendDue(now,-1.,e.time) != OK) return ABORT; // 2026-11-29 Lines for Csound dated before this message
 			CsRTDumpDate = e.time;
 			now = CsRTDateToClock(e.time);
 			}
@@ -613,6 +743,8 @@ static int CsRTSendDue(void) {
 		memmove(&CsRTQueue[0],&CsRTQueue[sent],(size_t)(CsRTQueueSize - sent) * sizeof(CsRTEvent));
 		CsRTQueueSize -= sent;
 		}
+	if(OSCCsoundOn()) // 2026-11-29 Option "--osc-csound"
+		return OSCCsoundSendDue((CsRTDump != NULL) ? now : getClockTime(),barrier,(CsRTDump != NULL) ? 1.e30 : 0.);
 	return OK;
 	}
 
@@ -621,12 +753,10 @@ static int CsRTSendDue(void) {
 static void CsRTStopAll(void) {
 	// Turn off the notes of the instruments used, including the ones sent and not yet started (turnoff3).
 	// Notes are released (turnoff2 mode 1) so that their envelopes end smoothly.
-	char *code, line[128];
-	size_t size;
-	int i;
 	if(!CsRTOn()) return;
 	if(OSCRT) {
 		OSCSendAddress("/bp/stop");
+		if(OSCCsoundOn()) CsRTStopCsound(&OSCCsoundAddress,OSCCsoundPort); // 2026-11-29 Option "--osc-csound"
 		return;
 		}
 	if(CsRTNumberInstruments == 0) return;
@@ -647,16 +777,28 @@ static void CsRTStopAll(void) {
 		OSCFree(&b);
 		return;
 		}
+	CsRTStopCsound(&CsRTAddress,CsoundRTport);
+	return;
+	}
+
+
+static void CsRTStopCsound(struct sockaddr_in* p_address,int port) {
+	// Turn off in the Csound server the instruments used (with option "--osc-csound", only those sent to it)
+	char *code, line[128];
+	size_t size;
+	int i, n;
 	size = 256 + (size_t) CsRTNumberInstruments * 64;
 	code = (char*) malloc(size);
 	if(code == NULL) return;
 	strcpy(code,"instr BP_stop_all\n");
-	for(i = 0; i < CsRTNumberInstruments; i++) {
+	for(i = n = 0; i < CsRTNumberInstruments; i++) {
+		if(OSCRT && !OSCCsoundEligible((int) CsRTInstruments[i])) continue; // Not defined by the orchestra
 		snprintf(line,sizeof(line)," turnoff3 %.0f\n turnoff2 %.0f, 0, 1\n",CsRTInstruments[i],CsRTInstruments[i]);
 		strcat(code,line);
+		n++;
 		}
 	strcat(code," turnoff\nendin\nschedule \"BP_stop_all\", 0, 0.1\n");
-	CsRTSend(code);
+	if(n > 0) CsRTSendTo(code,p_address,port);
 	free(code);
 	return;
 	}
@@ -696,7 +838,10 @@ int CsRTFlush(int wait) {
 			// Notes sent and not yet started will be sent again after the pause
 			CsRTStopAll();
 			for(i = 0; i < CsRTSentSize; i++) {
-				if(CsRTPush(&CsRTQueue,&CsRTQueueSize,&CsRTQueueMax,&CsRTSent[i],TRUE) != OK) CsRTFreeEvent(&CsRTSent[i]);
+				if(OSCRT) { // 2026-11-29 Lines sent to Csound with option "--osc-csound"
+					if(CsRTPush(&OSCCsoundQueue,&OSCCsoundQueueSize,&OSCCsoundQueueMax,&CsRTSent[i],TRUE) != OK) CsRTFreeEvent(&CsRTSent[i]);
+					}
+				else if(CsRTPush(&CsRTQueue,&CsRTQueueSize,&CsRTQueueMax,&CsRTSent[i],TRUE) != OK) CsRTFreeEvent(&CsRTSent[i]);
 				}
 			CsRTSentSize = 0L;
 			pausestart = getClockTime();
@@ -715,7 +860,7 @@ int CsRTFlush(int wait) {
 			}
 		if((result = CsRTSendDue()) != OK) return result;
 		CsRTSendMidiDue(wait && CsRTQueueSize == 0L); // note 22
-		if(!wait || (CsRTQueueSize == 0L && CsRTMidiSize == 0L)) break;
+		if(!wait || (CsRTQueueSize == 0L && CsRTMidiSize == 0L && OSCCsoundQueueSize == 0L)) break;
 		CsRTSleep(OSCRT ? 1L : 2L); // Real-time OSC sends events at their dates: they are checked more often
 		}
 	if(CsRTDump != NULL) fflush(CsRTDump); // The items already produced are kept if the console is stopped by a time limit
@@ -783,6 +928,8 @@ void CsRTPanic(void) {
 	CsRTQueueSize = 0L;
 	for(i = 0; i < CsRTSentSize; i++) CsRTFreeEvent(&CsRTSent[i]);
 	CsRTSentSize = 0L;
+	for(i = 0; i < OSCCsoundQueueSize; i++) CsRTFreeEvent(&OSCCsoundQueue[i]);
+	OSCCsoundQueueSize = 0L;
 	CsRTMidiSize = 0L;
 	CsRTStopAll();
 	return;

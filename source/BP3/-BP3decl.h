@@ -339,6 +339,8 @@ extern float EndFadeOut,AdvanceTime;
 extern double CsScoreEnd;
 extern int CsoundRT, CsoundRTport, CsoundRTMidiDelay;
 extern int SuperColliderRT, SuperColliderResource, OSCRT;
+extern int OSCCsoundPort, OSCCsoundAdvance;
+extern char* OSCCsoundInstruments;
 extern int ObjectCsPitchFormat[MAXINSTRUMENTS], ObjectCsPitchIndex[MAXINSTRUMENTS];
 extern char* CsRTDumpName;
 extern char SuperColliderHost[];

@@ -923,6 +923,10 @@ const char gOptionList[] =
 	"                          (options --csoundout, --rtmidi and --csoundrt-delay work as with --csoundrt)\n"
 	"  --osc port[@host]:      play real-time OSC, sending notes as OSC messages (/bp/note, /bp/off...) at their dates to a program\n"
 	"                          such as Max or Pd listening to UDP port 'port' of this computer or of 'host' (see CsoundRealTime.c)\n"
+	"  --osc-csound port:      with --osc: also send the score lines to a real-time Csound server listening to UDP port 'port'\n"
+	"                          of this computer, whose orchestra makes sounds of the movements (e.g. robot_horse.orc)\n"
+	"  --osc-csound-instr list: with --osc-csound: send only the lines of these instruments, e.g. 3,4,6,8 (those of the orchestra)\n"
+	"  --osc-csound-advance ms: with --osc-csound: start the lines this time earlier (the output buffer of Csound, up to 140 ms)\n"
 	"  --rt-dump outfile:      with --csoundrt, --scrt or --osc: write the messages to file 'outfile' as text, each with its date,\n"
 	"                          instead of sending them, and don't wait for real time (no server is needed: used for tests)\n"
 	"\n"
@@ -1202,6 +1206,33 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 						}
 					else {
 						BPPrintMessage(0,odError, "\n=> Missing or incorrect UDP port after --osc\n\n");
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--osc-csound") == 0)	{
+					// 2026-11-29 With --osc: the score lines are also sent to a real-time Csound server listening to this UDP port of this computer,
+					// so that an orchestra makes sounds of the movements of a robot (e.g. "robot_horse.orc"), see CsoundRealTime.c
+					if(++argn < argc && (OSCCsoundPort = atoi(args[argn])) > 0 && OSCCsoundPort < 65536) {}
+					else {
+						OSCCsoundPort = 0;
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect UDP port after --osc-csound\n\n");
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--osc-csound-instr") == 0)	{
+					// 2026-11-29 Instruments whose lines are sent to Csound with --osc-csound, those of its orchestra, e.g. "3,4,6,8"
+					if(++argn < argc && strspn(args[argn],"0123456789,") == strlen(args[argn])) OSCCsoundInstruments = args[argn];
+					else {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect list of instruments after --osc-csound-instr (numbers separated by commas)\n\n");
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--osc-csound-advance") == 0)	{
+					// 2026-11-29 With --osc-csound: the lines are started this time (ms) earlier, the time of the output buffer of Csound,
+					// so that the sound comes out with the OSC messages
+					if(++argn < argc && isdigit((unsigned char) args[argn][0]) && atoi(args[argn]) <= 140) OSCCsoundAdvance = atoi(args[argn]);
+					else {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect number of milliseconds (up to 140) after --osc-csound-advance\n\n");
 						return ABORT;
 						}
 					}

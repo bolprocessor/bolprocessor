@@ -6,9 +6,11 @@ https://github.com/bolprocessor/bolprocessor/blob/graphics-for-BP3/BP3-changes.t
 Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
-2026-11-27 -> 2026-11-28 (version 3.7.2)
+2026-11-27 -> 2026-11-29 (version 3.7.2)
 This version allowing the installation of a Claude AI agent. Checked on MacOS, Windows 10 and Linux.
 Read: https://bolprocessor.org/ai-agent/
+When a robot is run via the OSC interface, the Csound code used for movements can, in the same time, produce sounds in a proper Csound orchestra.
+Read the 'galloping horse', fourth example in https://bolprocessor.org/robot-puppet/
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/

@@ -823,6 +823,11 @@ WRITECSCORELINE:
 		}
 	if(pitchclass >= 0) {
 		strcpy(line,"; ");
+		// 2026-11-29 A line of the Csound score of a sound-object starts its comment with the name of the object, e.g. "; wave: C4" - by Claude
+		if(onoffline == LINE && j > 1 && j < Jbol && (*p_Bol)[j] != NULL) {
+			my_sprintf(LineBuff,"%.100s: ",*((*p_Bol)[j]));
+			strcat(line,LineBuff);
+			}
 		PrintThisNote(i_scale,key,0,-1,LineBuff);
 		strcat(line,LineBuff); {
 			// 2026-11-08: values are rounded to the nearest cent instead of truncated, so that 149.99 and 150.006 both display 150.

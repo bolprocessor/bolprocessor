@@ -414,6 +414,8 @@ int ObjectCsPitchFormat[MAXINSTRUMENTS], ObjectCsPitchIndex[MAXINSTRUMENTS]; // 
 int SuperColliderRT = FALSE, SuperColliderResource = FALSE; // SuperColliderResource: a "-sc" file has been loaded (option "-sc"), whose instrument names are SynthDef names. Real-time SuperCollider, option "--scrt port[@host]", see CsoundRealTime.c (CsoundRT is TRUE as well)
 char SuperColliderHost[256] = "127.0.0.1"; // Also the host of real-time OSC
 int OSCRT = FALSE; // 2026-11-21 Real-time OSC (Max, Pd...), option "--osc port[@host]", see CsoundRealTime.c (CsoundRT is TRUE as well)
+int OSCCsoundPort = 0, OSCCsoundAdvance = 0; // 2026-11-29 Real-time OSC: option "--osc-csound port" also sends the score lines to a real-time Csound server on this port, started "--osc-csound-advance ms" earlier, see CsoundRealTime.c
+char* OSCCsoundInstruments = NULL; // 2026-11-29 Option "--osc-csound-instr list": numbers of the instruments sent to Csound, e.g. "3,4,6" (NULL = all)
 char* CsRTDumpName = NULL; // 2026-11-22 Option "--rt-dump file": with --csoundrt, --scrt or --osc, the messages are written to this file instead of being sent, without waiting for real time (regression tests), see CsoundRealTime.c
 int CurrentVolume[MAXCHAN+1];
 long WindowParID[WMAX],ParIDstartup,ParIDbp2;
