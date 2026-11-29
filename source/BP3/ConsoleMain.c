@@ -145,7 +145,11 @@ int main (int argc, char* args[]) {
 	if(Inits() != OK) goto CLEANUP;
 	
 	result = ParsePostInitArgs(argc, args,&gOptions);
-	if(result != OK) return EXIT_SUCCESS;
+	if(result != OK) {
+		// 2026-11-29 The interface waits for the 'done' file, e.g. after a failure to open real-time MIDI
+		CreateDoneFile();
+		return EXIT_SUCCESS;
+		}
 	result = LoadInputFiles(gOptions.inputFilenames);
 	if(result != OK) goto CLEANUP;
 	// some command-line options are applied after loading the settings file

@@ -391,7 +391,11 @@ int initializeMIDISystem(void) {
 		BPPrintMessage(0,odInfo,"\n🎹 Setting up MacOS MIDI system\n");
 		status = MIDIClientCreate(CFSTR("MIDIcheck Client"),NULL,NULL,&MIDIoutputClient);
 		if(status != noErr) {
-			if(status == kMIDINoConnection) BPPrintMessage(0, odError,"=> No connection to the CoreMIDI server\n");
+			if(status == kMIDINoConnection) {
+				BPPrintMessage(0, odError,"=> No connection to the CoreMIDI server\n");
+				// 2026-11-29 Seen when MAMP.app started Apache with its privileged helper, outside the user's session
+				BPPrintMessage(0, odError,"=> If this console was started by the web server, the server is probably running outside your session (e.g. Apache started by MAMP's helper). Stop Apache, then start it again from your session, for instance in a Terminal: /Applications/MAMP/Library/bin/apachectl start\n");
+				}
 			else
 				BPPrintMessage(0, odError,
 						"MIDIClientCreate failed: OSStatus = %d (0x%08X)\n",
