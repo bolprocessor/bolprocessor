@@ -2552,14 +2552,14 @@ char* read_file(const char *filename) {
 		return NULL;
    		}
 	size_t bytes_read = fread(data, 1, filesize, file);
-	if(bytes_read != filesize) {
-		if(ferror(file))
-			BPPrintMessage(0,odError,"=> Error while reading file: %s\n",strerror(errno));
-		else
-			BPPrintMessage(0,odError,"=> Unexpected end of file: read %zu bytes instead of %zu\n",bytes_read, filesize);
+	// In text mode, Windows converts CRLF to LF, so fewer bytes than 'filesize' may be read
+	if(ferror(file) || (bytes_read < (size_t) filesize && !feof(file))) {
+		BPPrintMessage(0,odError,"=> Error while reading file %s: read %zu bytes instead of %ld\n",filename,bytes_read,filesize);
+		free(data);
+		fclose(file);
 		return NULL;
 		}
-	data[filesize] = '\0';
+	data[bytes_read] = '\0';
 	fclose(file);
 	return data;
 	}

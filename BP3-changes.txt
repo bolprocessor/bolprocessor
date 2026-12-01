@@ -6,11 +6,10 @@ https://github.com/bolprocessor/bolprocessor/blob/graphics-for-BP3/BP3-changes.t
 Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
-2026-11-27 -> 2026-11-29 (version 3.7.2)
-This version allowing the installation of a Claude AI agent. Checked on MacOS, Windows 10 and Linux.
-Read: https://bolprocessor.org/ai-agent/
-When a robot is run via the OSC interface, the Csound code used for movements can, in the same time, produce sounds in a proper Csound orchestra.
-Read the 'galloping horse', fourth example in https://bolprocessor.org/robot-puppet/
+
+2026-12-01 (version 3.8.0)
+This version is allowing the import of a MIDI file and its "translation" to a Bol Processor score.
+This has been made possible by training Claude Opus 5.5 using thousands of examples (read more at https://bolprocessor.org/ai-recognition-of-polymetric-notation/). However, the converter still works even if the AI agent has not been installed or is deactivated.
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/
@@ -18,6 +17,13 @@ Also reload the set of examples:
 https://github.com/bolprocessor/bp3-ctests/archive/main.zip
 => Running an installer (MacOS/Windows) or a script (Linux) performs all operations in a single step:
 https://bolprocessor.org/install/
+
+-----
+2026-11-27 -> 2026-11-29 (version 3.7.2)
+This version is allowing the installation of a Claude AI agent. Checked on MacOS, Windows 10 and Linux.
+Read: https://bolprocessor.org/ai-agent/
+When a robot is run via the OSC interface, the Csound code used for movements can, in the same time, produce sounds in a proper Csound orchestra.
+Read the 'galloping horse', fourth example in https://bolprocessor.org/robot-puppet/
 
 -----
 2026-11-25 (version 3.7.1)
