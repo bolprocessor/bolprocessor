@@ -1,8 +1,9 @@
 // FillPhaseDiagram.c (BP3)
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -1206,6 +1207,9 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 							goto ENDDIAGRAM;
 							}	
 						if(CopyContinuousParameters(p_contparameters,level,p_deftcontparameters,level) != OK) goto ENDDIAGRAM;
+						// 2026-12-03 Values written before '{' are fresh for the first objects of its fields, not for those after '}' - fixed by Claude
+						for(i = 0; i < (*p_contparameters)[level-1].number; i++)
+							(*((*p_contparameters)[level-1].values))[i].fresh = FALSE;
 						CopySavedChannelParameters(level-1,FALSE,level,FALSE);	// 2026-11-08 - fixed by Claude
 						CopySavedChannelParameters(level,FALSE,level,TRUE);
 						(*p_deftvelincrement)[level] = velincrement;
@@ -2323,6 +2327,7 @@ int FindParameterIndexAndCreateStorage(ContParameters **p_param,int level,int pa
 			(*((*p_param)[level].values))[j].maxbeats = 1.;
 			(*((*p_param)[level].values))[j].active = FALSE;
 			(*((*p_param)[level].values))[j].known = FALSE;
+			(*((*p_param)[level].values))[j].fresh = FALSE;
 			(*((*p_param)[level].values))[j].control = -1;
 			(*((*p_param)[level].values))[j].start
 				= (*((*p_param)[level].values))[j].v0
@@ -2408,6 +2413,7 @@ int FindParameterIndexAndCreateStorage(ContParameters **p_param,int level,int pa
 			(*((*p_param)[level].values))[j].maxbeats = 1.;
 			(*((*p_param)[level].values))[j].active = FALSE;
 			(*((*p_param)[level].values))[j].known = FALSE;
+			(*((*p_param)[level].values))[j].fresh = FALSE;
 			(*((*p_param)[level].values))[j].start
 				= (*((*p_param)[level].values))[j].v0
 				= (*((*p_param)[level].values))[j].v1
@@ -2428,6 +2434,7 @@ int FindParameterIndexAndCreateStorage(ContParameters **p_param,int level,int pa
 			(*((*p_param)[level].values))[i].maxbeats = 1.;
 			(*((*p_param)[level].values))[i].active = FALSE;
 			(*((*p_param)[level].values))[i].known = FALSE;
+			(*((*p_param)[level].values))[i].fresh = FALSE;
 			(*((*p_param)[level].values))[i].start
 				= (*((*p_param)[level].values))[i].v0
 				= (*((*p_param)[level].values))[i].v1
@@ -2603,6 +2610,7 @@ int CopyContinuousParameters(ContParameters **p_a,int na,ContParameters **p_b,in
 		(*((*p_b)[nb].values))[i].mode = (*((*p_a)[na].values))[i].mode;
 		(*((*p_b)[nb].values))[i].active = (*((*p_a)[na].values))[i].active;
 		(*((*p_b)[nb].values))[i].known = (*((*p_a)[na].values))[i].known;
+		(*((*p_b)[nb].values))[i].fresh = (*((*p_a)[na].values))[i].fresh;
 		(*((*p_b)[nb].values))[i].control = (*((*p_a)[na].values))[i].control;
 		(*((*p_b)[nb].values))[i].start = (*((*p_a)[na].values))[i].start;
 		(*((*p_b)[nb].values))[i].increment = (*((*p_a)[na].values))[i].increment;
@@ -2621,6 +2629,7 @@ int CopyContinuousParameters(ContParameters **p_a,int na,ContParameters **p_b,in
 		(*((*p_b)[nb].values))[i].mode = FIXMAPMODE;
 		(*((*p_b)[nb].values))[i].active = FALSE;
 		(*((*p_b)[nb].values))[i].known = FALSE;
+		(*((*p_b)[nb].values))[i].fresh = FALSE;
 		(*((*p_b)[nb].values))[i].control = -1;
 		(*((*p_b)[nb].values))[i].start = (*((*p_b)[nb].values))[i].v0 = (*((*p_b)[nb].values))[i].v1 = 0.;
 		(*((*p_b)[nb].values))[i].increment = 0.;

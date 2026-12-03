@@ -2,9 +2,10 @@
 // August 7, 2013
 
 /*  This file is a part of Bol Processor
-Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
+This project was initiated by Bernard Bel in 1981 and further implemented
+with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+Copyright (c) 1981-2026 by Bernard Bel and contributors
 Copyright (c) 2013, 2019, 2020 by Anthony Kozar
-All rights reserved. 
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met: 
@@ -39,6 +40,9 @@ POSSIBILITY OF SUCH DAMAGE.
 
 #include "-BP3.h"
 #include "-BP3main.h"
+#ifdef _WIN32
+#include <direct.h> // _mkdir() for option --images
+#endif
 // Comments "// note N (real-time Csound)" in this file refer to the numbered notes of the technical description of real-time Csound: https://bolprocessor.org/tech-analysis-of-real-time-csound/
 
 // #include "ConsoleGlobals.h"
@@ -85,6 +89,8 @@ FILE * outPtr;
 FILE * weightPtr;
 char imageFileName[500];
 int N_image;
+char ImagesFolder[MAXLIN] = ""; // 2026-12-03 Folder of the images given by option --images (otherwise the folder of the trace file)
+int ImagesPianoroll = FALSE; // 2026-12-03 Option --pianoroll: pianoroll instead of object graph with --images and no settings file
 long MaxConsoleTime; // seconds: time allowed for console work
 int NumberScales, MaxScales, DefaultScaleParam, ToldAboutScale; // Microtonal scales loaded from tonality file
 t_scale** Scale;
@@ -194,8 +200,26 @@ int main (int argc, char* args[]) {
 	if(result == OK)
 		result = PrepareTraceDestination(&gOptions);
 
-	if(NoTracePath)
-		ShowObjectGraph = ShowPianoRoll = ShowGraphic = FALSE;
+	if(ImagesFolder[0] != '\0') {
+		// 2026-12-03 Option --images: without a settings file, graphics are created (object graph by default)
+		if(gOptions.inputFilenames[iSettings] == NULL) {
+			if(ImagesPianoroll) {
+				ShowPianoRoll = TRUE; ShowObjectGraph = FALSE;
+				}
+			else if(!ShowPianoRoll) ShowObjectGraph = TRUE;
+			ShowGraphic = TRUE;
+			}
+		else if(ImagesPianoroll)
+			BPPrintMessage(0,odWarning,"👉 Option --pianoroll is ignored because the settings file chooses the graphics\n");
+		if(ShowGraphic) BPPrintMessage(0,odInfo,"Images will be created in folder: %s\n",ImagesFolder);
+		else BPPrintMessage(0,odWarning,"👉 No image will be created in %s because the settings file doesn't ask for graphics\n",ImagesFolder);
+		}
+	else {
+		if(ImagesPianoroll)
+			BPPrintMessage(0,odWarning,"👉 Option --pianoroll is ignored without option --images\n");
+		if(NoTracePath)
+			ShowObjectGraph = ShowPianoRoll = ShowGraphic = FALSE;
+		}
 	if(result == OK) {
 		if(EventListOn) MakeEventListFile(&(gOptions.outputFiles[ofiEventListfile]));
 		switch (gOptions.action) {
@@ -630,15 +654,19 @@ void CreateImageFile(double time) {
 	imageHits = 0;
 	N_image++;
 //	BPPrintMessage(0,odInfo,"N_image = %d\n",N_image);
-	if(gOptions.outputFiles[ofiTraceFile].name == NULL) {
-		BPPrintMessage(0,odError,"=> Cannot create image file because no path is specified and trace mode is not active\n");
-		N_image = 0;
-		imagePtr = NULL; ShowGraphic = FALSE;
-		return;
+	if(ImagesFolder[0] != '\0') // 2026-12-03 Option --images
+		thefile = ImagesBaseName();
+	else {
+		if(gOptions.outputFiles[ofiTraceFile].name == NULL) {
+			BPPrintMessage(0,odError,"=> Cannot create image file because no path is specified (options --traceout or --images)\n");
+			N_image = 0;
+			imagePtr = NULL; ShowGraphic = FALSE;
+			return;
+			}
+		my_sprintf(line1,"%s",gOptions.outputFiles[ofiTraceFile].name);
+		remove_spaces(line1,line2);
+		thefile = str_replace(".txt","",line2);
 		}
-	my_sprintf(line1,"%s",gOptions.outputFiles[ofiTraceFile].name);
-	remove_spaces(line1,line2);
-	thefile = str_replace(".txt","",line2);
 	if(thefile == NULL) {
 		BPPrintMessage(0,odError, "=> Error CreateImageFile(). thefile == NULL\n,result");
 		return;
@@ -650,9 +678,24 @@ void CreateImageFile(double time) {
 	new_thefile = malloc(strlen(thefile) + strlen(line2) + 1);
 	strcpy(new_thefile,thefile);
 	strcat(new_thefile,line2);
+	free(thefile);
 	BPPrintMessage(0,odInfo,"Creating image #%d: %s\n",N_image,new_thefile);
+	if(strlen(new_thefile) >= sizeof(imageFileName)) {
+		BPPrintMessage(0,odError,"=> The path of the image is too long: %s\n",new_thefile);
+		free(new_thefile);
+		N_image = 0;
+		imagePtr = NULL; ShowGraphic = FALSE;
+		return;
+		}
 	imagePtr = my_fopen(1,new_thefile,"w");
 	strcpy(imageFileName,new_thefile);
+	free(new_thefile);
+	if(imagePtr == NULL) {
+		BPPrintMessage(0,odError,"=> Could not create image file %s\n",imageFileName);
+		N_image = 0;
+		ShowGraphic = FALSE;
+		return;
+		}
 	if(getcwd(cwd, sizeof cwd) == NULL) {
 		BPPrintMessage(0,odError,"=> Could not read directory of image data: %s\n",strerror(errno));
 		N_image = 0;
@@ -672,8 +715,10 @@ void CreateImageFile(double time) {
 //	BPPrintMessage(0,odInfo,"Reading %s\n",line1);
 	thisfile = my_fopen(1,line1,"r");
 	if(thisfile == NULL) {
-//		BPPrintMessage(0,odError,"%s is missing!\n",line1);
+		if(ImagesFolder[0] != '\0') // 2026-12-03 Silent for the interface, which always runs the console from php/
+			BPPrintMessage(0,odError,"=> No image can be created: %s is missing. Run the console from the 'php' folder or from its parent folder\n",line1);
 		my_fclose(imagePtr);
+		remove(imageFileName);
 		imagePtr = NULL; ShowGraphic = FALSE;
 		return;
 		}
@@ -743,8 +788,12 @@ int EndImageFile(void) {
 	imagePtr = NULL;
 	BPPrintMessage(0,odInfo,"Closing temporary image file\n");
 	if(ShowGraphic) {
-		final_name = str_replace("_temp","",imageFileName);
-		remove_spaces(final_name,final_name);
+		// 2026-12-03 Only the suffix "_temp.html" is removed: the folder of option --images may contain "_temp" or spaces
+		final_name = malloc(strlen(imageFileName) + 1);
+		strcpy(final_name,imageFileName);
+		char *suffix = strstr(final_name,"_temp.html");
+		while(suffix != NULL && strstr(suffix + 1,"_temp.html") != NULL) suffix = strstr(suffix + 1,"_temp.html");
+		if(suffix != NULL) strcpy(suffix,".html");
 		if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"\n");
 		BPPrintMessage(0,odInfo,"Finalizing image #%d: %s\n",N_image,final_name);
 		imagePtr = my_fopen(1,final_name,"wb");
@@ -910,6 +959,11 @@ const char gOptionList[] =
 	"  -o outfile:             write produced items to file 'outfile'\n"
 	"  -e or --use-stderr:     print messages to standard error instead of standard output\n"
 	"  --traceout tracefile:   write compilation & trace output to file 'tracefile'\n"
+	"  --images folder:        create the images (graphics) in 'folder' (created if missing), named after the project,\n"
+	"                          e.g. Mozart_image_001-0.00.html, instead of next to the trace file. Without a settings\n"
+	"                          file (-se), this option turns graphics on (object graph); with one, the settings decide.\n"
+	"                          The console must be run from the 'php' folder or its parent (CANVAS_header.txt).\n"
+	"  --pianoroll:            with --images and no settings file, draw pianorolls instead of object graphs\n"
 	"\n"
 	"  --csoundout outfile:    write Csound score to file 'outfile'\n"
 	"  --midiout outfile:      write Midi score to file 'outfile'\n"
@@ -1109,6 +1163,37 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 						}
 					else {
 						BPPrintMessage(0,odError, "\n=> Missing filename after %s\n\n", args[argn-1]);
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--pianoroll") == 0)	{
+					ImagesPianoroll = TRUE; // 2026-12-03 With --images and no settings file
+					}
+				else if(strcmp(args[argn], "--images") == 0)	{
+					// 2026-12-03 Folder of the images, which are also created without a trace file
+					if(++argn < argc)  {
+						if(strlen(args[argn]) == 0 || strlen(args[argn]) > 400) {
+							BPPrintMessage(0,odError, "\n=> Invalid folder name after %s\n\n", args[argn-1]);
+							return ABORT;
+							}
+						strcpy(ImagesFolder,args[argn]);
+						size_t len = strlen(ImagesFolder);
+						while(len > 1 && (ImagesFolder[len-1] == '/' || ImagesFolder[len-1] == '\\'))
+							ImagesFolder[--len] = '\0';
+						if(!path_exists(ImagesFolder)) {
+#ifdef _WIN32
+							int r = _mkdir(ImagesFolder);
+#else
+							int r = mkdir(ImagesFolder,0775);
+#endif
+							if(r != 0) {
+								BPPrintMessage(0,odError, "\n=> Could not create the folder of images %s: %s\n\n",ImagesFolder,strerror(errno));
+								return ABORT;
+								}
+							}
+						}
+					else {
+						BPPrintMessage(0,odError, "\n=> Missing folder name after %s\n\n", args[argn-1]);
 						return ABORT;
 						}
 					}
@@ -1652,6 +1737,19 @@ int LoadFileToTextHandle(int w,char* pathname,TEHandle th) {
 	return result;	
 	}
 
+// 2026-12-03 Tells whether a grammar saved in live coding is waiting, without loading it:
+// 0 = none, 1 = to be loaded at once, 2 = synchronised change (setting "Synchronised change"),
+// to be loaded once the current item has been played (ProduceItems()) - fixed by Claude
+int LiveGrammarWaiting(void) {
+	char pathname[MAXNAME];
+	if(strlen(LiveFolder) < 1) return 0;
+	my_sprintf(pathname,"%s/_saved_grammar",LiveFolder);
+	if(access(pathname,F_OK) != 0) return 0;
+	my_sprintf(pathname,"%s/_sync_grammar",LiveFolder);
+	if(access(pathname,F_OK) == 0) return 2;
+	return 1;
+	}
+
 int ReloadGrammar(void) {
 	int result;
 	char pathname[MAXNAME];
@@ -1693,6 +1791,51 @@ int ReloadGrammar(void) {
 	CompiledAl = FALSE;
 	// if(TraceLive) BPPrintMessage(1,odInfo,"👉 OK loaded grammar\n");
 	return TRUE;
+	}
+
+// 2026-12-03 Copies of the grammar and alphabet texts of the last successful compilation (CompileCheck()),
+// put back by CompileLiveGrammar() when a grammar loaded in live coding does not compile - fixed by Claude
+static char *LastGoodGrammar = NULL, *LastGoodAlphabet = NULL;
+
+static char* CopyOfWindowText(int w) {
+	char **h;
+	if(TEH[w] == NULL) return NULL;
+	h = WindowTextHandle(TEH[w]);
+	if(h == NULL || *h == NULL) return strdup("");
+	return strdup(*h);
+	}
+
+void RememberGrammarText(void) {
+	free(LastGoodGrammar);
+	free(LastGoodAlphabet);
+	LastGoodGrammar = CopyOfWindowText(wGrammar);
+	LastGoodAlphabet = CopyOfWindowText(wAlphabet);
+	}
+
+// 2026-12-03 Compiles the grammar loaded by ReloadGrammar() in live coding. If it does not compile,
+// the grammar (and alphabet) of the last successful compilation are put back and compiled again,
+// so that the improvisation goes on with them. Before, the failed compilation had already reset the
+// variables, flags and alphabet shared with 'Gram', which still held the previous rules - fixed by Claude
+int CompileLiveGrammar(void) {
+	int r;
+	CompiledGr = FALSE;
+	FirstGrammar = FALSE;
+	r = CompileCheck();
+	if(r == OK) return OK;
+	if(r == ABORT || r == EXIT || Panic) return r;
+	if(LastGoodGrammar == NULL) {
+		BPPrintMessage(1,odError,"=> The new grammar could not be compiled, and no previous grammar is available\n");
+		return r;
+		}
+	if(N_err > 0) BPPrintMessage(1,odError,"=> The new grammar could not be compiled (%ld error%s): the improvisation goes on with the previous grammar\n",(long)N_err,N_err > 1 ? "s" : "");
+	else BPPrintMessage(1,odError,"=> The new grammar could not be compiled: the improvisation goes on with the previous grammar\n");
+	if(CopyStringToTextHandle(TEH[wGrammar],LastGoodGrammar) != OK) return ABORT;
+	if(LastGoodAlphabet != NULL && TEH[wAlphabet] != NULL
+		&& CopyStringToTextHandle(TEH[wAlphabet],LastGoodAlphabet) != OK) return ABORT;
+	CompiledGr = CompiledAl = FALSE;
+	r = CompileCheck();
+	if(r != OK) BPPrintMessage(1,odError,"=> Err. CompileLiveGrammar(): the previous grammar could not be compiled again\n");
+	return r;
 	}
 
 int OpenAndReadFile(const char* pathname,char** buffer) {
@@ -1918,6 +2061,35 @@ void extract_and_append(char* input, char* output) {
 int path_exists(char *path) {
 	struct stat buffer;
 	return (stat(path, &buffer) == 0); // Returns 1 if exists, 0 otherwise
+	}
+
+// 2026-12-03 Path and base name of images for option --images: ImagesFolder/NAME,
+// NAME being the name of the grammar or data file without folder, prefix or extension. Returns a malloc'ed string.
+char* ImagesBaseName(void) {
+	const char *source, *p;
+	char name[MAXLIN], *result;
+	size_t len;
+	int i;
+
+	source = PlaySelectionOn ? gOptions.inputFilenames[wData] : gOptions.inputFilenames[wGrammar];
+	if(source == NULL) source = gOptions.inputFilenames[wGrammar];
+	if(source == NULL) source = gOptions.inputFilenames[wData];
+	if(source == NULL) source = "bp";
+	p = strrchr(source,'/');
+	if(p == NULL) p = strrchr(source,'\\');
+	if(p != NULL) source = p + 1;
+	if(strncmp(source,"-gr.",4) == 0 || strncmp(source,"-da.",4) == 0) source += 4;
+	strncpy(name,source,MAXLIN - 1);
+	name[MAXLIN - 1] = '\0';
+	len = strlen(name);
+	if(len > 5 && (strcmp(name + len - 5,".bpgr") == 0 || strcmp(name + len - 5,".bpda") == 0)) name[len - 5] = '\0';
+	else if(len > 4 && strcmp(name + len - 4,".txt") == 0) name[len - 4] = '\0';
+	for(i = 0; name[i] != '\0'; i++) if(isspace((unsigned char)name[i])) name[i] = '_';
+	if(name[0] == '\0') strcpy(name,"bp");
+	result = malloc(strlen(ImagesFolder) + strlen(name) + 2);
+	if(result == NULL) return NULL;
+	sprintf(result,"%s/%s",ImagesFolder,name);
+	return result;
 	}
 
 // Returns TRUE if string s is an integer, otherwise FALSE.

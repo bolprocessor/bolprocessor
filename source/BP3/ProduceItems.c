@@ -1,8 +1,9 @@
 // ProduceItems.c (BP3)
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -47,6 +48,9 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 	long endofselection,size,lengthA,ichunk;
 	UInt64 time_end_compute;
 	unsigned long ilimit,pos_init,endprocess;
+	tokenbyte *startcopy = NULL;
+	long startlength = 0L;
+	int toldnothing = FALSE;
 
 	ComputeOn++;
 	if(MaxConsoleTime > 0L) BPPrintMessage(1,odInfo,"Maximum computation time allowed = %ld seconds\n",MaxConsoleTime);
@@ -282,9 +286,56 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 	if(pp_start == NULL) LastComputeWindow = w;
 
 	// BPPrintMessage(0,odError,"OK OK!\n");
+	// 2026-12-03 In improvisation, a copy of the start string tells whether a rule was applied
+	free(startcopy); startcopy = NULL;
+	if(!PlaySelectionOn && Improvize && pp_start == NULL) {
+		startlength = LengthOf(pp_a);
+		if((startcopy = (tokenbyte*) malloc((size_t)(startlength + 1) * sizeof(tokenbyte))) != NULL)
+			memcpy(startcopy,*(*pp_a),(size_t) startlength * sizeof(tokenbyte));
+		}
+
 	// HERE WE DO IT ///////////////////////////////////////////////////////////
 	if((((r=Compute(pp_a,1,Gram.number_gram,&lengthA,&repeat,time_end_compute)) != OK) && !SkipFlag) || r == EXIT) goto QUIT;
 	////////////////////////////////////////////////////////////////////////////
+
+	if(startcopy != NULL && !ChangedGrammar && !ChangedSettings && LengthOf(pp_a) == startlength
+			&& memcmp(startcopy,*(*pp_a),(size_t) startlength * sizeof(tokenbyte)) == 0) {
+		// 2026-12-03 No rule could be applied (e.g. all rule weights have been used up, as in -gr.tryCsound with '<1-1>'),
+		// so the next items would be the same. With a MIDI file, a Csound score or an event list, an item that is not played
+		// is not counted (2026-11-27), so the production went on forever writing 'S'. In real time, a rule may become
+		// applicable again (weight controlled by a MIDI controller, grammar changed in live coding): production waits - fixed by Claude
+		if(rtMIDI || (CsoundRT && CsRTDumpName == NULL)) {
+			if(!toldnothing) BPPrintMessage(1,odInfo,"👉 No rule can be applied: waiting for a change\n");
+			toldnothing = TRUE;
+			if((r = WaitABit(100L)) != OK) goto QUIT;
+			if(rtMIDI && (r = MIDIflush(FALSE,FALSE)) != OK) goto QUIT;
+			if(ChangedGrammar || ChangedSettings) {
+				ChangedGrammar = ChangedSettings = FALSE;
+				Tcurr = LastTime / Time_res;
+				eventCount = 0L;
+				toldnothing = FALSE;
+				goto STARTFROMSCRATCH;
+				}
+			// MIDIflush() checks live coding only while it has events to send
+			changed = (LiveSettings && ReloadSettings() == OK);
+			if(LiveGrammar && LiveGrammarWaiting() > 0 && ReloadGrammar()) {
+				if((r = CompileLiveGrammar()) == ABORT || r == EXIT) goto QUIT;
+				changed = TRUE;
+				}
+			if(changed) {
+				r = OK;
+				SyncChange = toldnothing = FALSE;
+				Tcurr = LastTime / Time_res;
+				goto STARTFROMSCRATCH;
+				}
+			goto MAKE;
+			}
+		BPPrintMessage(1,odInfo,"👉 No rule can be applied: production stops\n");
+		Improvize = FALSE;
+		r = OK;
+		goto QUIT;
+		}
+	toldnothing = FALSE;
 
 	// if(ShowGraphic) BPPrintMessage(0,odInfo, "After computing we'll try graphics\n");
 	if(!ShowGraphic && !PlaySelectionOn && !Improvize && DisplayItems)
@@ -324,6 +375,17 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 		//	BPPrintMessage(1,odInfo,"@ PlayBuffer() 1\n");
 		//	Print(OutputWindow,"####\n");
 			if((r = PlayBuffer(pp_a,NO)) == ABORT || r == EXIT) goto QUIT;
+			}
+		if(LiveGrammar && !ChangedGrammar && !ChangedSettings && LiveGrammarWaiting() == 2) {
+			// 2026-12-03 Synchronised change in live coding: the grammar is loaded once the item has been played,
+			// and production restarts with it after the events of this item still waiting in the stack - fixed by Claude
+			if(ReloadGrammar()) {
+				if((r = CompileLiveGrammar()) == ABORT || r == EXIT) goto QUIT;
+				r = OK;
+				SyncChange = FALSE;
+				Tcurr = LastTime / Time_res;
+				goto STARTFROMSCRATCH;
+				}
 			}
 		if(ChangedGrammar || ChangedSettings) {
 		//	if(TraceLive && ChangedGrammar) BPPrintMessage(1,odInfo,"Changed grammar\n");
@@ -381,6 +443,7 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 	r = OK;
 
 	QUIT:
+	free(startcopy);
 	ComputeOn--;
 
 	// if(ResetControllers) ResetMIDIControllers(NO,NO,YES);

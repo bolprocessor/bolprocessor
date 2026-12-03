@@ -1,8 +1,9 @@
 // MIDIstuff.c (BP3) 
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -56,6 +57,9 @@ int read_midisetup() {
 		strcpy(OutputMIDIportComment[i],"");
 		strcpy(InputMIDIportComment[i],"");
 		MIDIoutput[i] = -1;  MIDIinput[i] = -1;
+		#if defined(__linux__)
+		MIDIoutputport[i] = MIDIinputport[i] = -1;
+		#endif
 		}
 	file = my_fopen(0,Midiportfilename,"r");
 	if(file != NULL) {
@@ -87,6 +91,9 @@ int read_midisetup() {
 			if(strcmp(itemType,"MIDIinput") == 0) {
 				if(itemNumber && strlen(itemNumber) > 0) {
 					MIDIinput[index] = atoi(itemNumber);
+					#if defined(__linux__)
+					MIDIinputport[index] = AlsaPortOf(itemNumber);
+					#endif
 					if(strlen(portName) > 0) strcpy(MIDIinputname[index],portName);
 					else strcpy(MIDIinputname[index],"???");
 					if(strlen(portComment) > 0) strcpy(InputMIDIportComment[index],portComment);
@@ -101,6 +108,9 @@ int read_midisetup() {
 			if(strcmp(itemType,"MIDIoutput") == 0) {
 				if(itemNumber && strlen(itemNumber) > 0) {
 					MIDIoutput[index] = atoi(itemNumber);
+					#if defined(__linux__)
+					MIDIoutputport[index] = AlsaPortOf(itemNumber);
+					#endif
 					if(strlen(portName) > 0) strcpy(MIDIoutputname[index],portName);
 					else strcpy(MIDIoutputname[index],"???");
 					if(strlen(portComment) > 0) strcpy(OutputMIDIportComment[index],portComment);
@@ -165,16 +175,38 @@ int read_midisetup() {
 		for(index = 0; index < MaxOutputPorts; index++) {
 			if(strcmp(OutputMIDIportComment[index],"void") == 0) strcpy(line,"");
 			else strcpy(line,OutputMIDIportComment[index]);
-			BPPrintMessage(0,odInfo,"MIDI output = %d: “%s” - %s\n",MIDIoutput[index],MIDIoutputname[index],line);
+			BPPrintMessage(0,odInfo,"MIDI output = %s: “%s” - %s\n",MIDIPortNumber(FALSE,index),MIDIoutputname[index],line);
 			}
 		for(index = 0; index < MaxInputPorts; index++) {
 			if(strcmp(InputMIDIportComment[index],"void") == 0) strcpy(line,"");
 			else strcpy(line,InputMIDIportComment[index]);
-			BPPrintMessage(0,odInfo,"MIDI input = %d: “%s” - %s\n",MIDIinput[index],MIDIinputname[index],line);
+			BPPrintMessage(0,odInfo,"MIDI input = %s: “%s” - %s\n",MIDIPortNumber(TRUE,index),MIDIinputname[index],line);
 			}
 		// BPPrintMessage(0,odInfo,"\n");
 		}
 	return(result);
+	}
+
+#if defined(__linux__)
+int AlsaPortOf(char *number) {
+	// 2026-12-03: "client:port" on Linux; an older setting with only the client gives -1 (first suitable port of the client)
+	char *colon;
+	colon = strchr(number,':');
+	if(colon == NULL || colon[1] == '\0') return -1;
+	return atoi(colon + 1);
+	}
+#endif
+
+char *MIDIPortNumber(int input, int index) {
+	// The number of an input or output as written in the MIDI settings: "client:port" on Linux if the port is known
+	static char number[2][32];
+	int i = input ? 1 : 0;
+	snprintf(number[i],sizeof(number[i]),"%d",input ? MIDIinput[index] : MIDIoutput[index]);
+	#if defined(__linux__)
+	if(input && MIDIinputport[index] >= 0) snprintf(number[i],sizeof(number[i]),"%d:%d",MIDIinput[index],MIDIinputport[index]);
+	if(!input && MIDIoutputport[index] >= 0) snprintf(number[i],sizeof(number[i]),"%d:%d",MIDIoutput[index],MIDIoutputport[index]);
+	#endif
+	return number[i];
 	}
 
 void strip_newline(char *str) {
@@ -198,7 +230,7 @@ void save_midisetup() {
 			if(strlen(MIDIoutputname[index]) == 0) continue;
 			if(strlen(OutputMIDIportComment[index]) == 0)
 				strcpy(OutputMIDIportComment[index],"void");
-			fprintf(thefile, "MIDIoutput\t%d\t%d\t%s\t%s\n",index,MIDIoutput[index],MIDIoutputname[index],OutputMIDIportComment[index]);
+			fprintf(thefile, "MIDIoutput\t%d\t%s\t%s\t%s\n",index,MIDIPortNumber(FALSE,index),MIDIoutputname[index],OutputMIDIportComment[index]);
 		//	BPPrintMessage(0,odInfo,"Ecrit: MIDIoutput[%d] = %d\t%s\t%s\n",index,MIDIoutput[index],MIDIoutputname[index],OutputMIDIportComment[index]);
 		//	BPPrintMessage(0,odInfo,"Ecrit: MIDIoutFilter[%d] = %s\n",index,MIDIoutFilter[index]);
 			fprintf(thefile, "MIDIoutFilter\t%d\t%s\n",index,MIDIoutFilter[index]);
@@ -211,7 +243,7 @@ void save_midisetup() {
 			if(strlen(MIDIinputname[index]) == 0) continue;
 			if(strlen(InputMIDIportComment[index]) == 0)
 				strcpy(InputMIDIportComment[index],"void");
-			fprintf(thefile, "MIDIinput\t%d\t%d\t%s\t%s\n",index,MIDIinput[index],MIDIinputname[index],InputMIDIportComment[index]);
+			fprintf(thefile, "MIDIinput\t%d\t%s\t%s\t%s\n",index,MIDIPortNumber(TRUE,index),MIDIinputname[index],InputMIDIportComment[index]);
 			SetInputFilterWord(index);
 			binaryString = longToBinary(18,(unsigned long)MIDIacceptFilter[index]);
 			fprintf(thefile, "MIDIacceptFilter\t%d\t%s\n",index,binaryString);
@@ -288,12 +320,22 @@ int MIDIflush(int quick, int now) {
 			j = 0;
 			time_now = getClockTime();
 			ChangedSettings = ReloadSettings();
-			if(LiveGrammar) NewGrammarWaiting = ReloadGrammar();
-			if(NewGrammarWaiting && !SyncChange) {
-				CompiledGr = FALSE;
-				FirstGrammar = FALSE;
+			// 2026-12-03 A synchronised change is left waiting until the current item has been played (ProduceItems()).
+			// Before, it was loaded here but never compiled: NewGrammarWaiting was reset at the next check - fixed by Claude
+			switch(LiveGrammar ? LiveGrammarWaiting() : 0) {
+				case 1:
+					NewGrammarWaiting = ReloadGrammar();
+					break;
+				case 2:
+					if(!SyncChange && TraceLive) BPPrintMessage(1,odInfo,"👉 A new grammar will be loaded once this item has been played\n");
+					SyncChange = TRUE; // Announced
+					break;
+				}
+			if(NewGrammarWaiting) {
 				ChangedGrammar = TRUE;
-				CompileCheck();
+				// 2026-12-03 If the new grammar does not compile, the previous one is compiled again and production restarts with it - fixed by Claude
+				if((result = CompileLiveGrammar()) == ABORT || result == EXIT) return result;
+				result = OK;
 				NewGrammarWaiting = FALSE;
 			//	BPPrintMessage(1,odInfo,"ok2\n");
 				AllNotesOffAllChannels(FALSE);

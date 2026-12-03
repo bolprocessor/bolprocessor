@@ -1,8 +1,9 @@
 // MakeSound.c (BP3)
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -117,7 +118,7 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 	// note 1
 	if(Panic || CheckEmergency() != OK) return(ABORT);
 	if(SoundOn) return(OK);
-	if(NoTracePath) {
+	if(NoTracePath && ImagesFolder[0] == '\0') { // 2026-12-03 Images can also go to the folder of option --images
 		ShowObjectGraph = ShowPianoRoll = ShowGraphic = FALSE;
 		BPPrintMessage(0,odInfo,"👉 No graphic due to the absence of a specified trace path\n");
 		}
@@ -1583,6 +1584,7 @@ int SendInitialControls(int kinstance,int j,int chan,int nseq,int maxconc,Contin
 	int n,ch,okvolume,okpanoramic,okpitchbend,okpressure,okmodulation,volume,panoramic,pressure,modulation,control,lsb,msb,result;
 	double pitchbend;
 	ParameterStream **stream;
+	ParameterSpecs **values;
 
 	okvolume = okpanoramic = okpitchbend = okpressure = okmodulation = TRUE;
 	for(n = 0; !cswrite && n < maxconc; n++) {
@@ -1601,6 +1603,18 @@ int SendInitialControls(int kinstance,int j,int chan,int nseq,int maxconc,Contin
 		if(chan == ch && (*(p_active[ch]))[IPRESSURE]) okpressure = FALSE;
 		ch = (*stream)[IMODULATION].channel;
 		if(chan == ch && (*(p_active[ch]))[IMODULATION]) okmodulation = FALSE;
+		}
+	// 2026-12-03: a silence sends only the values written right before it (e.g. "- _volume(100) -"), which is how a line
+	// of silences sets controls at given dates, and the values its channel has not received yet (so that a MIDI file starting
+	// with a silence still starts at its date). It sent all the values of its field, so the field of a part's silences sent
+	// its volume and panoramic again, and values reached the fields written after it, whatever their channel - fixed by Claude
+	if(j == 1) {
+		values = (*p_Instance)[kinstance].contparameters.values;
+		if(!(*values)[IVOLUME].fresh && (*p_Oldvalue)[chan].volume > -1) okvolume = FALSE;
+		if(!(*values)[IPANORAMIC].fresh && (*p_Oldvalue)[chan].panoramic > -1) okpanoramic = FALSE;
+		if(!(*values)[IPITCHBEND].fresh && (*p_Oldvalue)[chan].pitchbend > -1.) okpitchbend = FALSE;
+		if(!(*values)[IPRESSURE].fresh && (*p_Oldvalue)[chan].pressure > -1) okpressure = FALSE;
+		if(!(*values)[IMODULATION].fresh && (*p_Oldvalue)[chan].modulation > -1) okmodulation = FALSE;
 		}
 	volume = InstanceVolume(kinstance);
 	// 2026-11-16: with MIDI microtonality, a note of a scale gets its own channel, so the volume is applied to its velocity

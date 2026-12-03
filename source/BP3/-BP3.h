@@ -1,6 +1,7 @@
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -1364,6 +1365,7 @@ struct s_ParameterSpecs {
 	double v0,v1;
 	short index,mode,channel,control;
 	char known;	// FALSE if an additional (non-MIDI) parameter has no value (2026-11-10)
+	char fresh;	// TRUE if the value was written right before the object (2026-12-03)
 	int scale,blockkey;
 	long imax;
 	Coordinates **point;
@@ -1374,6 +1376,7 @@ struct s_ContParameterSpecs {
 	double start,v0,v1;
 	short index,mode,channel,control;
 	char active,known;
+	char fresh;	// TRUE if a tool set the value since the last object of this level (2026-12-03)
 	float ibeats,maxbeats,increment;
 	long imax;
 	int scale,blockkey;

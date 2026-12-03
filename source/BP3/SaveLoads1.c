@@ -1,8 +1,9 @@
 // SaveLoads1.c (BP3) 
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -1342,7 +1343,7 @@ int LoadSettings(const char *filename, int startup) {
 	if(TraceDetail && (Improvize || Analyzing)) {
 		BPPrintMessage(1,odInfo,"Detailed trace is enabled (production or parsing)\n");
 		}
-	if(NoTracePath) {
+	if(NoTracePath && ImagesFolder[0] == '\0') { // 2026-12-03 Images can also go to the folder of option --images
 		ShowObjectGraph = ShowPianoRoll = ShowGraphic = FALSE;
 		BPPrintMessage(0,odInfo,"No graphic due to the absence of a trace path\n");
 		}

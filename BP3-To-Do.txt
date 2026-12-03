@@ -21,16 +21,8 @@ Various issues
 --------------
 
 - In the 'Event list' output format, introduce parameters and tables similar to those used in Csound.
-- Design an example demonstrating properties "Allow gap" in sound-objects.
-- Problem tracing the production of an item containing structural patterns.
-- On Linux, STOP or PANIC during a wait left the trace empty. It probably has been fixed. Test: with a MIDI input connected, play the _capture + wait forever item from -da.tryCapture and click STOP, then PANIC. Console messages must show in the browser and the _done file must be created. If an item without _capture still fails: check whether _done appears and whether the console messages are displayed. An empty trace_….txt on its own is normal for these items.
-
-
-Live coding
------------
-
-- When loading a grammar, if the grammar is not valid, the improvisation will stop. It should continue with the previous grammar. Perhaps store an image of the current grammar so that it can be reloaded if necessary.
-- Create an option to react to changes only at the moment when an entire element has been sent to MIDI. We can use the MIDI event (ActiveSensing) at the end of each item to do this.
+- Design an example demonstrating property "Allow gap" in sound-objects.
+- Problem tracing the production of an item containing structural patterns (in smooth time).
 
 
 Realistic performance models
@@ -47,16 +39,10 @@ Microtonal scales and tuning systems
 - Implement a performance control to set the A4 frequency (diapason) in the score.
 
 
-Capture (in progress)
---------------------
-
-- Use the captured incoming NoteOn/Noteoff events to build a polymetric structure that reproduces the stream. The difficulty lies in the design of the most significant polymetric structure - for which AI tools are on the agenda.
-
-
 Csound
 ------
 - Study how BP could produce score instructions modifying parameters in some instruments.
-- Find an instrument that would create a switched bandpass filter with either a sound file or another instrument as input. The idea is to reproduce the effect of sympathetic strings and use it to add partials to other instruments (much like the Indian tanpura). These devices had been successfully wired as "switch filters" in the Shruti Harmonium.
+- Design an instrument that would create a switched bandpass filter with either a sound file or another instrument as input. The idea is to reproduce the effect of sympathetic strings and use it to add partials to other instruments (much like the Indian tanpura). This device had been successfully wired as a "switch filter" in the Shruti Harmonium.
 
 
 MIDI input
@@ -68,16 +54,9 @@ MIDI input
 Real-time MIDI
 --------------
 
-- Use client:port as MIDI input/output on Linux.  Currently, only the client is mentioned in the settings. Some devices might allocate several ports to the same client.
 — In Linux, it seems that the two virtual ports 'VirMIDI 0-0' and 'VirMIDI 0-1' are not communicating with other ports even though their connections are valid.
 - Put some scripts on top of a grammar (the INIT: section) to run them before the production is started. This will notably allow setting up parameters K1, K2… K127.
 - Implement a connection with FluidSynth (https://www.fluidsynth.org/)
-
-
-HTML/PHP/Javascript interface
------------------------------
-
-- Implement command-s (on MacOS) or control-s (on Windows/Linux) to save a grammar, data, alphabet, etc. This is almost done in _header.php (line 52) and at the bottom of data.php
 
 
 Standalone application
@@ -94,29 +73,5 @@ Actions
 - Implement expand-item & show-beats options.
 - Restore the use of glossaries? Not sure it's worth it.
 
-
-Images
-------
-
-- When no settings file is specified, allow the creation of images via a command line option. This option should specify a location for images. Currently, image location is the one of the trace file, which is always specified by the HTML/PHP interface.
-- Revise the drawing of time streaks (the vertical blue lines). These should be adjusted to the (varying) tempo instead of the default metronomic setting.
-
-
-Cleaning up the code
--------------------
-
-- Finish deleting the code for ticks
-- Obsolete code files have been moved to a "not_used" folder in the "source" folder. These can be deleted later.
-
-
-MIDI files (Anthony's suggestions. Probably unnecessary, as MIDI file creation works perfectly.)
-----------
-
-- Note that currently the creation of type-1 MIDI files works even with very large sets of data… Therefore the following issues are not critical.
-- "Error WriteVarLenQuantity(): value %u is out of range" may happen when data is faulty
-- write 2 bytes of MIDIfileTrackNumber instead of 1 so that more than 255 tracks are possible;  add error checking to make sure it doesn't exceed 32,767 (?)
-- when writing a type 2 file, an empty track is written and the end of the file but it not counted in the final track count that is written when closing the file; best solution would be to avoid writing the track or truncate the file?
-- remove  "('-' for stdout)" text from --midiout help?  Piping MIDI files probably won't work because we use ftell/fseek to write some parts of the file.
-(Alternatively, could support dumping MIDI file in a text format to stdout?)
 
 ========

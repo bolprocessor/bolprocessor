@@ -1,8 +1,9 @@
 // Interface2.c  (BP3)
  
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -382,13 +383,14 @@ int TellError(int thecase,OSErr oserr) {
 
 int CompileCheck(void) {
 	t_gram* p_gram;
-	int r;
-	r = OK;
+	int r,compiled;
+	r = OK; compiled = FALSE;
 	if(CheckEmergency() != OK) return(ABORT);
 	if(check_no_copy) p_gram = &Gram;
 	else p_gram = &Gram_compile;
 	if(!CompiledGr && (AddBolsInGrammar() > BolsInGrammar)) CompiledAl = FALSE;
 	if(!CompiledGr || !CompiledAl) {
+		compiled = TRUE;
 		if((r=CompileGrammar(FirstGrammar,p_gram)) != OK) {
 			if(r == MISSED && CompiledGr && !CompiledAl) {
 				r = CompileAlphabet();
@@ -412,6 +414,7 @@ int CompileCheck(void) {
 	if(r == OK) {
 	//	BPPrintMessage(1,odInfo,"FirstGrammar = %d\n",FirstGrammar);
 		if(!check_no_copy) CopyGramcompileToGram(FirstGrammar);
+		if(compiled) RememberGrammarText(); // 2026-12-03 Restored by CompileLiveGrammar() if a grammar loaded in live coding does not compile
 		}
 	return(r);
 	}

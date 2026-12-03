@@ -1,8 +1,9 @@
 // DisplayThings.c (BP3)
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -57,7 +58,7 @@ int Print(int w, const char *format, ...) { // 2026-04-27
 		OKtraceLines = FALSE;
 		return OK;
 		}
-	if(!FirstGrammar) return OK;
+	if(!FirstGrammar && CompileOn) return OK; // 2026-12-03 Silent only while compiling a grammar reloaded in live coding. Before, also after it: the line breaks between items were lost in the output - fixed by Claude
 	if(w < 0 || w >= WMAX) {
 		BPPrintMessage(0, odError, "=> Err1. Print() w = %d\n", w);
 		return OK;
@@ -172,7 +173,7 @@ int Println(int w,char* t) {
 int PrintBehind(int w,char* t) {
 	long length;
 	char *ptr;
-	if(!FirstGrammar) return(OK);
+	if(!FirstGrammar && CompileOn) return(OK); // 2026-12-03
 	if(w < 0 || w >= WMAX) {
 		BPPrintMessage(0,odError,"=> Err1. Print()");
 		return(OK);

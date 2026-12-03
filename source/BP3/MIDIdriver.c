@@ -1,8 +1,9 @@
 // MIDIstuff.c (BP3) 
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -116,12 +117,131 @@ int SetRealTimeThread(int on) {
 	return(OK);
 	}
 
+#if defined(__linux__)
+// 2026-12-03: an ALSA input or output is a port of a client ("client:port" in the MIDI settings, MIDIinputport[] and MIDIoutputport[]),
+// since a device may have several ports on the same client. A setting without a port (older files) takes the first suitable port of its client.
+
+static int AlsaPortTaken(int input, int index, int client, int port, int busy[]) {
+	// TRUE if this client:port is already assigned to another input (or output)
+	int j, max;
+	max = input ? MaxInputPorts : MaxOutputPorts;
+	for(j = 0; j < max; j++) {
+		if(j == index || !busy[j]) continue;
+		if(input && MIDIinput[j] == client && MIDIinputport[j] == port) return TRUE;
+		if(!input && MIDIoutput[j] == client && MIDIoutputport[j] == port) return TRUE;
+		}
+	return FALSE;
+	}
+
+static int AlsaPortUsable(int input, snd_seq_port_info_t *pinfo) {
+	int cap, need;
+	cap = snd_seq_port_info_get_capability(pinfo);
+	if(input) need = SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_SUBS_READ;
+	else need = SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_WRITE;
+	if((cap & need) != need || (cap & SND_SEQ_PORT_CAP_NO_EXPORT)) return FALSE;
+	return TRUE;
+	}
+
+static int AlsaFindPort(int input, int index, int mode, int busy[], int *p_client, int *p_port, char *name) {
+	// mode 0: by name and client:port (or client if the settings give no port)
+	// mode 1: by name, preferring the client:port of the settings among ports with the same name
+	// mode 2: by client:port, or the first suitable port of the client if the settings give no port
+	// mode 3: first port available (an input whose name is that of an output is skipped)
+	snd_seq_client_info_t *cinfo;
+	snd_seq_port_info_t *pinfo;
+	int client, port, j, score, best, my_client, wantedclient, wantedport, isoutput;
+	const char *port_name, *wantedname;
+	if(input) {
+		wantedclient = MIDIinput[index]; wantedport = MIDIinputport[index]; wantedname = MIDIinputname[index];
+		}
+	else {
+		wantedclient = MIDIoutput[index]; wantedport = MIDIoutputport[index]; wantedname = MIDIoutputname[index];
+		}
+	my_client = snd_seq_client_id(Seq_handle);
+	snd_seq_client_info_alloca(&cinfo);
+	snd_seq_port_info_alloca(&pinfo);
+	best = 0;
+	snd_seq_client_info_set_client(cinfo,-1);
+	while(snd_seq_query_next_client(Seq_handle,cinfo) == 0) {
+		client = snd_seq_client_info_get_client(cinfo);
+		if(client == 0 || client == my_client) continue; // System client and BP3's own ports
+		snd_seq_port_info_set_client(pinfo,client);
+		snd_seq_port_info_set_port(pinfo,-1);
+		while(snd_seq_query_next_port(Seq_handle,pinfo) == 0) {
+			if(!AlsaPortUsable(input,pinfo)) continue;
+			port = snd_seq_port_info_get_port(pinfo);
+			port_name = snd_seq_port_info_get_name(pinfo);
+			if(AlsaPortTaken(input,index,client,port,busy)) continue;
+			score = 0;
+			switch(mode) {
+				case 0:
+				case 1:
+					if(strcmp(port_name,wantedname) == 0) {
+						if(client == wantedclient && (wantedport < 0 || port == wantedport)) score = 2;
+						else if(mode == 1) score = 1;
+						}
+					break;
+				case 2:
+					if(client == wantedclient && (wantedport < 0 || port == wantedport)) score = 2;
+					break;
+				default:
+					score = 1;
+					if(input) { // 2024-10-06
+						isoutput = FALSE;
+						for(j = 0; j < MaxOutputPorts; j++)
+							if(strcmp(port_name,MIDIoutputname[j]) == 0) isoutput = TRUE;
+						if(isoutput) score = 0;
+						}
+					break;
+				}
+			if(score > best) {
+				best = score;
+				*p_client = client; *p_port = port;
+				strncpy(name,port_name,MAXNAME - 1);
+				name[MAXNAME - 1] = '\0';
+				if(best == 2) return OK;
+				}
+			}
+		}
+	if(best > 0) return OK;
+	return MISSED;
+	}
+
+static void AlsaListMorePorts(int input, int busy[]) {
+	// List the ports not assigned to an input (or output)
+	snd_seq_client_info_t *cinfo;
+	snd_seq_port_info_t *pinfo;
+	int client, port, my_client, found = FALSE;
+	my_client = snd_seq_client_id(Seq_handle);
+	snd_seq_client_info_alloca(&cinfo);
+	snd_seq_port_info_alloca(&pinfo);
+	snd_seq_client_info_set_client(cinfo,-1);
+	while(snd_seq_query_next_client(Seq_handle,cinfo) == 0) {
+		client = snd_seq_client_info_get_client(cinfo);
+		if(client == 0 || client == my_client) continue;
+		snd_seq_port_info_set_client(pinfo,client);
+		snd_seq_port_info_set_port(pinfo,-1);
+		while(snd_seq_query_next_port(Seq_handle,pinfo) == 0) {
+			if(!AlsaPortUsable(input,pinfo)) continue;
+			port = snd_seq_port_info_get_port(pinfo);
+			if(AlsaPortTaken(input,-1,client,port,busy)) continue;
+			if(!found) {
+				if(input) BPPrintMessage(0,odInfo,"\n🎶 More MIDI input options are available:\n");
+				else BPPrintMessage(0,odInfo,"\n🎶 More MIDI output options are available:\n");
+				found = TRUE;
+				}
+			BPPrintMessage(0,odInfo,"MIDI %s = %d:%d “%s”\n",input ? "input" : "output",client,port,snd_seq_port_info_get_name(pinfo));
+			}
+		}
+	}
+#endif
+
 // OPEN MIDI SYSTEM
 
 int initializeMIDISystem(void) {
 	int found,changed,fixed,index;
 	char filename[MAXNAME];
-	int i, j, firstchoice, result, error, done_input, busyforoutput, done_inputport[MAXPORTS], done_output, done_outputport[MAXPORTS], busyinput[MAXPORTS], busyoutput[MAXPORTS],doneMIDIinput[MAXPORTS],MIDIinputclient[MAXPORTS],doneMIDIoutput[MAXCLIENTS];
+	int i, j, firstchoice, result, error, done_input, busyforoutput, done_inputport[MAXPORTS], done_output, done_outputport[MAXPORTS], busyinput[MAXPORTS], busyoutput[MAXPORTS];
 	char more_outputs, more_inputs;
 	char name[MAXNAME],firstname[MAXNAME];
 	FILE * ptr;
@@ -131,9 +251,7 @@ int initializeMIDISystem(void) {
 	done_input = done_output = 0;
 	for(i = 0; i < MAXPORTS; i++) {
 		busyoutput[i] = done_outputport[i] = 0;
-		doneMIDIoutput[i] = 0;
 		busyinput[i] = done_inputport[i] = 0;
-		doneMIDIinput[i] = 0;
 		}
     #if defined(_WIN64)
 		MIDIOUTCAPS moc;
@@ -411,7 +529,7 @@ int initializeMIDISystem(void) {
 			}
 		ItemCount outputCount = MIDIGetNumberOfDestinations();
 		if(outputCount == 0) {
-			BPPrintMessage(0,odError,"=> Error: No MIDI output available\n");
+			BPPrintMessage(0,odError,"=> Warning: No MIDI output available\n");
 			return(FALSE);
 			}
 		status = MIDIClientCreate(CFSTR("MIDI Client"),NULL,NULL,&MIDIinputClient);
@@ -421,7 +539,7 @@ int initializeMIDISystem(void) {
 			}
 		ItemCount inputCount = MIDIGetNumberOfSources();
 		if(inputCount == 0) {
-			BPPrintMessage(0,odError,"=> Error: No MIDI input available\n");
+			BPPrintMessage(0,odError,"=> Warning: No MIDI input available\n");
 			return(FALSE);
 			}
 		// Assign output ports to those with names
@@ -639,10 +757,8 @@ int initializeMIDISystem(void) {
 			}
     #endif
     #if defined(__linux__)
-		snd_seq_client_info_t *cinfo;
-		snd_seq_port_info_t *pinfo;
-		const char *port_name;
-		int client, firstclient, port_id, port_cap;
+		const char *how[4] = {"the name and number of your choice","the name of your choice","the number of your choice","choice by default"};
+		int client, port_id, pass;
 		char somename[64];
 		BPPrintMessage(0,odInfo,"\n🎹 Setting up Linux MIDI system\n");
 		if((error = snd_seq_open(&Seq_handle, "default", SND_SEQ_OPEN_DUPLEX, 0)) < 0) {
@@ -651,316 +767,76 @@ int initializeMIDISystem(void) {
 			}
 		snd_seq_set_client_name(Seq_handle, "BP3 client");
 
-		// Create the MIDI ports
+		// Create the ports of BP3, one for each output and input, so that each is connected to its own client:port
+		// 2026-12-03: an output port of BP3 is read by the device (CAP_READ), an input port written by it (CAP_WRITE)
 		for(i = 0; i < MaxOutputPorts; i++) {
 			my_sprintf(somename, "Output Port %d", i);
-			Out_port[i] = snd_seq_create_simple_port(Seq_handle, somename,SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_WRITE,SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
+			Out_port[i] = snd_seq_create_simple_port(Seq_handle, somename,SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_SUBS_READ,SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
 			if(Out_port[i] < 0)
 				BPPrintMessage(0,odError,"=> Failed to create output port %d. %s\n", i,snd_strerror(Out_port[i]));
-		//    else BPPrintMessage(0,odInfo,"Created output port [%d] = %d\n", i,Out_port[i]);
 			}
 		for(i = 0; i < MaxInputPorts; i++) {
 			my_sprintf(somename, "Input Port %d", i);
-			In_port[i] = snd_seq_create_simple_port(Seq_handle, somename,SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_SUBS_READ,SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
+			In_port[i] = snd_seq_create_simple_port(Seq_handle, somename,SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_WRITE,SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
 			if(In_port[i] < 0)
 				BPPrintMessage(0,odError,"=> Failed to create input port %d. %s\n", i,snd_strerror(In_port[i]));
-		 //   else BPPrintMessage(0,odInfo,"Created input port [%d] = %d\n", i,In_port[i]);
 			}
-
-		// Allocate temporary data for port info
-		snd_seq_client_info_alloca(&cinfo);
-		snd_seq_port_info_alloca(&pinfo);
 
 		rtMIDI = 0; // It will be reset to 1 if at least an output is connected
 
-		if(MaxInputPorts > 0) {
-			BPPrintMessage(0,odInfo, "Assigning MIDI input port(s) by names\n");
+		// Inputs: by name and client:port, by name, by client:port, then by default
+		for(pass = 0; pass < 4; pass++) {
 			for(index = 0; index < MaxInputPorts; index++) {
-				snd_seq_client_info_set_client(cinfo, -1);  // Reset client info
-				while (snd_seq_query_next_client(Seq_handle, cinfo) == 0) {
-					client = snd_seq_client_info_get_client(cinfo);
-					if(client == 0) continue;
-					if(doneMIDIinput[client]) continue; 
-					snd_seq_port_info_set_client(pinfo, client);
-					snd_seq_port_info_set_port(pinfo, -1); // Reset port info
-					while (snd_seq_query_next_port(Seq_handle, pinfo) == 0) {
-						port_cap = snd_seq_port_info_get_capability(pinfo);
-						port_id = snd_seq_port_info_get_port(pinfo);
-						port_name = snd_seq_port_info_get_name(pinfo);
-					//      BPPrintMessage(0,odInfo, "#??? MIDI input = %d: \"%s\" (port %d)\n",client,port_name,port_id);
-						if((port_cap & SND_SEQ_PORT_CAP_READ) && !(port_cap & SND_SEQ_PORT_CAP_NO_EXPORT)) {
-					//         BPPrintMessage(0,odInfo, "??? MIDI input = %d: \"%s\" (port %d)\n",client,port_name,port_id);
-							busyforoutput = FALSE; // 2024-10-06
-							for(j = 0; j < MaxOutputPorts; j++) {
-								if(strcmp(port_name,MIDIoutputname[j]) == 0) busyforoutput =TRUE;
-								}
-							if(busyforoutput) continue;
-							if(strcmp(port_name, MIDIinputname[index]) == 0) {
-								port_id = snd_seq_port_info_get_port(pinfo);
-								for (i = 0; i < MaxInputPorts; i++) {
-									if(In_port[i] < 0) continue;
-							// Unexpectedly, In_port[i] = 1 although the port is 0. So, we do the following:
-									if(1 || snd_seq_connect_from(Seq_handle, In_port[i], client, port_id) < 0) {
-										BPPrintMessage(0,odInfo,"Unexpectedly forcing the following port to %d\n",port_id);
-										snd_seq_connect_from(Seq_handle, port_id, client, port_id);
-										}
-									BPPrintMessage(0,odInfo, "MIDI input = %d: \"%s\" (port %d) 👉 the name of your choice\n",client,port_name,port_id);
-									doneMIDIinput[client] = 1;
-									done_input++;
-									busyinput[index] = 1;
-									if(MIDIinput[index] != client) fixed = 1;
-									MIDIinput[index] = client;
-									MIDIinputport[index] = port_id;
-									if(!Interactive) BPPrintMessage(0,odInfo,"MIDI input %d makes BP3 interactive\n", client);
-									Interactive = TRUE;
-									break;
-									}
-								}
-							}
-						}
-					if(doneMIDIinput[client]) break;
-					}
+				if(busyinput[index] || In_port[index] < 0) continue;
+				if(pass < 2 && MIDIinputname[index][0] == '\0') continue;
+				if(pass != 1 && pass < 3 && MIDIinput[index] < 0) continue;
+				if(AlsaFindPort(TRUE,index,pass,busyinput,&client,&port_id,name) != OK) continue;
+				if((result = snd_seq_connect_from(Seq_handle, In_port[index], client, port_id)) < 0)
+					BPPrintMessage(0,odError,"=> Error connecting MIDI input %d:%d “%s”: %s\n",client,port_id,name,snd_strerror(result));
+				BPPrintMessage(0,odInfo,"MIDI input = %d:%d “%s” 👉 %s\n",client,port_id,name,how[pass]);
+				if(MIDIinput[index] != client || MIDIinputport[index] != port_id) fixed = 1;
+				if(strcmp(MIDIinputname[index],name) != 0) changed = 1;
+				MIDIinput[index] = client;
+				MIDIinputport[index] = port_id;
+				strcpy(MIDIinputname[index],name);
+				busyinput[index] = 1;
+				if(!Interactive) BPPrintMessage(0,odInfo,"MIDI input %d:%d makes BP3 interactive\n",client,port_id);
+				Interactive = TRUE;
 				}
 			}
+		for(index = 0; index < MaxInputPorts; index++)
+			if(!busyinput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI input “%s”\n",MIDIinputname[index]);
 
-		if(done_input < MaxInputPorts) {
-			BPPrintMessage(0,odInfo, "Assigning MIDI input port(s) by client numbers\n");
-			for(index = 0; index < MaxInputPorts; index++) {
-				snd_seq_client_info_set_client(cinfo, -1);  // Reset client info
-				if(busyinput[index]) continue;  // Skip already assigned input ports
-				firstchoice = -1; found = 0;
-				snd_seq_client_info_set_client(cinfo, -1);  // Reset client info
-				while (snd_seq_query_next_client(Seq_handle, cinfo) == 0) {
-					client = snd_seq_client_info_get_client(cinfo);
-					if(client == 0) continue;
-					if(doneMIDIinput[client]) continue; 
-					snd_seq_port_info_set_client(pinfo, client);
-					snd_seq_port_info_set_port(pinfo, -1); // Reset port info
-					while (snd_seq_query_next_port(Seq_handle, pinfo) == 0) {
-						port_cap = snd_seq_port_info_get_capability(pinfo);
-						port_id = snd_seq_port_info_get_port(pinfo);
-						port_name = snd_seq_port_info_get_name(pinfo);
-						if((port_cap & SND_SEQ_PORT_CAP_READ) && !(port_cap & SND_SEQ_PORT_CAP_NO_EXPORT)) {
-							busyforoutput = FALSE; // 2024-10-06
-							for(j = 0; j < MaxOutputPorts; j++) {
-								if(strcmp(port_name,MIDIoutputname[j]) == 0) busyforoutput =TRUE;
-								}
-							if(busyforoutput) continue;
-							if(firstchoice < 0) {
-								firstchoice = port_id;
-								firstclient = client;
-								strcpy(firstname,port_name);
-								}
-							if(client == MIDIinput[index]) {
-								for (i = 0; i < MaxInputPorts; i++) {
-									if(In_port[i] < 0) continue;
-									// Again port_id instead of In_port[i]:
-									snd_seq_connect_from(Seq_handle, port_id, client, port_id);
-									BPPrintMessage(0,odInfo, "MIDI input = %d: \"%s\" (port %d) 👉 the number of your choice\n",client,port_name,port_id);
-									doneMIDIinput[client] = 1;
-									done_input++;
-									busyinput[index] = 1;
-									changed = 1;
-									MIDIinputport[index] = port_id;
-									strcpy(MIDIinputname[index],port_name);
-									if(!Interactive) BPPrintMessage(0,odInfo,"MIDI input %d makes BP3 interactive\n", client);
-									Interactive = found = 1;
-									break;
-									}
-								}
-							}
-						}
-					if(doneMIDIinput[client]) break;
-					}
-				if(!found) {
-					if(firstchoice >= 0) {
-						port_id = firstchoice;
-						client = firstclient;
-						for (int i = 0; i < MaxInputPorts; i++) {
-							if(In_port[i] < 0) continue;
-							// Again port_id instead of In_port[i]:
-							snd_seq_connect_from(Seq_handle, port_id, client, port_id);
-							BPPrintMessage(0,odInfo, "MIDI input = %d: \"%s\" (port %d)  👉 choice by default\n",client,firstname,port_id);
-							done_input++;
-							busyinput[index] = 1;
-							changed = 1;
-							MIDIinput[index] = client;
-							MIDIinputport[index] = port_id;
-							strcpy(MIDIinputname[index],firstname);
-							doneMIDIinput[client] = 1;
-							found = 1;
-							break;
-							}
-						}
-					}
-				}
-			}
-
-		// Allocate temporary data for port info
-		snd_seq_client_info_alloca(&cinfo);
-		snd_seq_port_info_alloca(&pinfo);
-
-		BPPrintMessage(0,odInfo, "Assigning MIDI output port(s) by names\n");
-		for(index = 0; index < MaxOutputPorts; index++) {
-			snd_seq_client_info_set_client(cinfo, -1);  // Reset client info
-			while(snd_seq_query_next_client(Seq_handle, cinfo) == 0) {
-				client = snd_seq_client_info_get_client(cinfo);
-				if(client == 0) continue;
-				if(doneMIDIoutput[client]) continue; 
-				snd_seq_port_info_set_client(pinfo, client);
-				snd_seq_port_info_set_port(pinfo, -1);
-				while(snd_seq_query_next_port(Seq_handle, pinfo) == 0) {
-					port_cap = snd_seq_port_info_get_capability(pinfo);
-					if(!(port_cap & SND_SEQ_PORT_CAP_WRITE) ||
-						(port_cap & SND_SEQ_PORT_CAP_NO_EXPORT)) continue;
-					port_name = snd_seq_port_info_get_name(pinfo);
-					port_id = snd_seq_port_info_get_port(pinfo);
-					if(strcmp(port_name, MIDIoutputname[index]) == 0) {
-						for (i = 0; i < MaxOutputPorts; i++) {
-							if(Out_port[i] < 0) continue;
-							result = snd_seq_connect_to(Seq_handle, Out_port[i], client, port_id);
-						//   BPPrintMessage(0,odInfo,"Out_port[%d] = %d\n",i,Out_port[i]);
-							if(result < 0) {
-								BPPrintMessage(0,odError,"=> Error connecting to MIDI port: Client %d, Port %d, Error: %s\n", client, port_id, snd_strerror(result));
-								return ABORT;
-								}
-							BPPrintMessage(0,odInfo,"MIDI output = %d: \"%s\" (port %d) 👉 the name of your choice\n",client,port_name,port_id);
-							doneMIDIoutput[client] = 1;
-							done_output++;
-							if(MIDIoutput[index] != client) fixed = 1;
-							MIDIoutput[index] = client;
-							MIDIoutputport[index] = port_id;
-							rtMIDI = 1;
-							break;
-							}
-						}
-					}
-				if(doneMIDIoutput[client]) break;   
-				}
-			}
-
-		if(done_output <  MaxOutputPorts) {
-			BPPrintMessage(0,odInfo, "Assigning MIDI output port(s) by numbers\n");
+		// Outputs: by name and client:port, by name, by client:port, then by default
+		for(pass = 0; pass < 4; pass++) {
 			for(index = 0; index < MaxOutputPorts; index++) {
-				firstchoice = -1; found = 0;
-				snd_seq_client_info_set_client(cinfo, -1);  // Reset client info
-				while(snd_seq_query_next_client(Seq_handle, cinfo) == 0) {
-					client = snd_seq_client_info_get_client(cinfo);
-					if(doneMIDIoutput[client]) continue;
-					if(client == 0) continue;
-					snd_seq_port_info_set_client(pinfo, client);
-					snd_seq_port_info_set_port(pinfo, -1);
-					while(snd_seq_query_next_port(Seq_handle, pinfo) == 0) {
-						port_cap = snd_seq_port_info_get_capability(pinfo);
-						port_id = snd_seq_port_info_get_port(pinfo);
-						if(!(port_cap & SND_SEQ_PORT_CAP_WRITE) || (port_cap & SND_SEQ_PORT_CAP_NO_EXPORT)) continue;
-						port_name = snd_seq_port_info_get_name(pinfo);
-					//  BPPrintMessage(0,odInfo, "??? MIDI output = %d: \"%s\" client %d\n", port_id, port_name, client);
-						if(firstchoice < 0) {
-							firstchoice = port_id;
-							firstclient = client;
-							strcpy(firstname,port_name);
-							}
-						if(MIDIoutput[index] == client) {
-							for (int i = 0; i < MaxOutputPorts; i++) {
-								if(Out_port[i] < 0) continue;
-								snd_seq_connect_to(Seq_handle, Out_port[i], client, port_id);
-								BPPrintMessage(0,odInfo, "MIDI output = %d: \"%s\" (port %d) 👉 the number of your choice\n",client,port_name,port_id);
-								done_output++;
-								busyoutput[index] = 1;
-								doneMIDIoutput[client] = 1;
-								MIDIoutputport[index] = port_id;
-								strcpy(MIDIoutputname[index],port_name);
-								changed = 1;
-								found = 1;
-								rtMIDI = 1;
-								break;
-								}
-							}
-						}
-					if(doneMIDIoutput[client]) break;
+				if(busyoutput[index] || Out_port[index] < 0) continue;
+				if(pass < 2 && MIDIoutputname[index][0] == '\0') continue;
+				if(pass != 1 && pass < 3 && MIDIoutput[index] < 0) continue;
+				if(AlsaFindPort(FALSE,index,pass,busyoutput,&client,&port_id,name) != OK) continue;
+				if((result = snd_seq_connect_to(Seq_handle, Out_port[index], client, port_id)) < 0) {
+					BPPrintMessage(0,odError,"=> Error connecting to MIDI output %d:%d “%s”: %s\n",client,port_id,name,snd_strerror(result));
+					return ABORT;
 					}
-				if(!found) {
-					if(firstchoice >= 0) {
-						port_id = firstchoice;
-						client = firstclient;
-				  //    BPPrintMessage(0,odInfo, "### MIDI output = %d: \"%s\" client %d\n", port_id, firstname, client);
-						for (int i = 0; i < MaxOutputPorts; i++) {
-							if(Out_port[i] < 0) continue;
-							snd_seq_connect_to(Seq_handle, Out_port[i], client, port_id);
-							BPPrintMessage(0,odInfo, "MIDI output = %d: \"%s\" (port %d)  👉 choice by default\n",client,firstname,port_id);
-							done_output++;
-							busyoutput[index] = 1;
-							changed = 1;
-							MIDIoutput[index] = client;
-							MIDIoutputport[index] = port_id;
-							strcpy(MIDIoutputname[index],firstname);
-							doneMIDIoutput[client] = 1;
-							found = 1;
-							rtMIDI = 1;
-							break;
-							}
-						}
-					}
+				BPPrintMessage(0,odInfo,"MIDI output = %d:%d “%s” 👉 %s\n",client,port_id,name,how[pass]);
+				if(MIDIoutput[index] != client || MIDIoutputport[index] != port_id) fixed = 1;
+				if(strcmp(MIDIoutputname[index],name) != 0) changed = 1;
+				MIDIoutput[index] = client;
+				MIDIoutputport[index] = port_id;
+				strcpy(MIDIoutputname[index],name);
+				busyoutput[index] = 1;
+				rtMIDI = 1;
 				}
 			}
-
+		for(index = 0; index < MaxOutputPorts; index++)
+			if(!busyoutput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI output “%s”\n",MIDIoutputname[index]);
 
 		// Set non-blocking mode using snd_seq_nonblock()
 		if(Interactive) snd_seq_nonblock(Seq_handle, 1);  // 1 turns on non-blocking mode
-        
+
 		// Suggest more options
-		more_outputs = more_inputs = 0;
-		for(i = 0; i < MAXPORTS; i++) if(!busyoutput[i]) more_outputs = 1;
-		for(i = 0; i < MAXPORTS; i++) if(!busyinput[i]) more_inputs = 1;
-		if(more_outputs) {
-			BPPrintMessage(0,odInfo,"\n🎶 More MIDI output options are available:\n");
-			snd_seq_client_info_alloca(&cinfo);
-			snd_seq_client_info_set_client(cinfo, -1); // Start with the first client
-			snd_seq_port_info_alloca(&pinfo);
-			while (snd_seq_query_next_client(Seq_handle, cinfo) == 0) {
-				client = snd_seq_client_info_get_client(cinfo);
-				if(client == 0) continue;
-				if(doneMIDIoutput[client]) continue;
-				snd_seq_port_info_set_client(pinfo, client);
-				snd_seq_port_info_set_port(pinfo, -1); // Reset port count for each client
-				while (snd_seq_query_next_port(Seq_handle, pinfo) == 0) {
-					port_cap = snd_seq_port_info_get_capability(pinfo);
-					port_id = snd_seq_port_info_get_port(pinfo);
-					// Check for writable and not no-export capabilities
-					if((port_cap & SND_SEQ_PORT_CAP_WRITE) && !(port_cap & SND_SEQ_PORT_CAP_NO_EXPORT)) {
-						BPPrintMessage(0,odInfo,"MIDI output = %d: \"%s\" (port %d)\n",
-							client,
-							snd_seq_port_info_get_name(pinfo),
-							port_id);
-						}
-					}
-				}
-			}
-		if(more_inputs) {
-			BPPrintMessage(0,odInfo,"\n🎶 More MIDI input options are available:\n");
-			snd_seq_client_info_alloca(&cinfo);
-			snd_seq_client_info_set_client(cinfo, -1); // Start with the first client
-			snd_seq_port_info_alloca(&pinfo);
-			while (snd_seq_query_next_client(Seq_handle, cinfo) == 0) {
-				client = snd_seq_client_info_get_client(cinfo);
-				if(client == 0) continue;
-				if(doneMIDIinput[client]) continue;
-				snd_seq_port_info_set_client(pinfo, client);
-				snd_seq_port_info_set_port(pinfo, -1); // Reset port count for each client
-				while (snd_seq_query_next_port(Seq_handle, pinfo) == 0) {
-					port_cap = snd_seq_port_info_get_capability(pinfo);
-					port_id = snd_seq_port_info_get_port(pinfo);
-					// Check for readable and not no-export capabilities
-					if((port_cap & SND_SEQ_PORT_CAP_READ) && !(port_cap & SND_SEQ_PORT_CAP_NO_EXPORT)) {
-						BPPrintMessage(0,odInfo,"MIDI input = %d: \"%s\" (port %d)\n",
-							client,
-							snd_seq_port_info_get_name(pinfo),
-							port_id);
-						}
-					}
-				}
-			}
+		AlsaListMorePorts(FALSE,busyoutput);
+		AlsaListMorePorts(TRUE,busyinput);
     #endif
 	if(rtMIDI) {
 		save_midisetup();
@@ -1249,8 +1125,8 @@ void closeMIDISystem() {
 		int source_client = ev->source.client;
 
 	 //   BPPrintMessage(0,odInfo,"Processing Event: %p source %d port %d\n",ev,source_client,source_port);
-		for(index = 0; index < MaxInputPorts; index++)
-			if(MIDIinput[index] == source_client) break;
+		for(index = 0; index < MaxInputPorts; index++) // 2026-12-03: client and port
+			if(MIDIinput[index] == source_client && (MIDIinputport[index] < 0 || MIDIinputport[index] == source_port)) break;
 		if(index >= MaxInputPorts) goto SORTIE;
 		unsigned char data_buffer[256];  // Adjust size as needed, especially for SysEx events
 		packet.data = data_buffer;
@@ -1600,7 +1476,8 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 				fprintf(CapturePtr, "%ld\t%s\tNoteOn\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t0\tnote1\n",clocktime,this_key,dataSize,CaptureSource,part,(int)midiData[0],(int)midiData[1],(int)midiData[2],(channel + 1));
 				}
 			else if(status == ControlChange) {
-				fprintf(CapturePtr, "%ld\t\tControl\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t0\tctrl1\n",clocktime,dataSize,CaptureSource,(int)midiData[0],part,(int)midiData[1],(int)midiData[2],(channel + 1));
+				// 2026-12-03 part and status were written in the wrong columns - fixed by Claude
+				fprintf(CapturePtr, "%ld\t\tControl\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t0\tctrl1\n",clocktime,dataSize,CaptureSource,part,(int)midiData[0],(int)midiData[1],(int)midiData[2],(channel + 1));
 				}
 			}
 		TimeStopped += (getClockTime() - time_now);
@@ -1743,16 +1620,17 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			if(!MIDImicrotonality && !PassOutEvent(status,index)) continue;
 			if(direction == INmidi && !PassInEvent(status,index)) continue;
 			int port = MIDIoutputport[index];
+			if(Out_port[index] < 0) continue;
 			if(TraceMIDIinteraction || trace_all_interactions) {
 				if(strlen(Message) > 0) {
-					snprintf(line,sizeof(line),"%s, client %d, port %d",Message,client,port);
+					snprintf(line,sizeof(line),"%s, output %d:%d",Message,client,port);
 					BPPrintMessage(0,odInfo,"%s\n",line);
 					}
 				else {
-					if(trace_all_interactions) BPPrintMessage(0,odInfo,"Some message sent to client %d, port %d\n",client,port);
+					if(trace_all_interactions) BPPrintMessage(0,odInfo,"Some message sent to output %d:%d\n",client,port);
 					}
 				}
-			snd_seq_ev_set_source(&ev,port);
+			snd_seq_ev_set_source(&ev,Out_port[index]); // 2026-12-03: BP3's port connected to this output only (formerly the port number of the device)
 			bytes_queued = snd_seq_event_output(Seq_handle,&ev);
 			if(bytes_queued < 0) {
 				if(trace_all_interactions) BPPrintMessage(0,odError,"=> Error sending MIDI event: %s\n", snd_strerror(bytes_queued));

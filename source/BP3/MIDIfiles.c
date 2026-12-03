@@ -2,8 +2,9 @@
 // Thanks to Srikumar K. Subramanian
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -38,6 +39,9 @@
 #endif
 
 #include "-BP3decl.h"
+#if defined(_WIN64)
+#include <io.h>	// _chsize()
+#endif
 int check_fade_out = 0;
 
 #define  BITS0_6    0x7F
@@ -54,7 +58,9 @@ byte header1[] = {
 0x00, 0x00, 0x00, 0x06, // 6 bytes in header chunk
 0x00};
 
-byte header2[] = {0x00};
+// The number of tracks (2 bytes) follows the file type
+#define NTRKS_POS (sizeof(header1) + 1)
+#define MAX_MIDI_TRACKS 65535
 
 byte header3[] = {0x03, 0xE8};	// = 1000
 // Delta-times are 1/1000th quarter-note
@@ -162,13 +168,12 @@ static int WriteMIDIFileHeader(FILE* fout) {
 	result = WriteRawBytes(fout, &byteval, 1L);
 	if(result != OK)  return ABORT;
 
-	result = WriteRawBytes(fout, header2, sizeof(header2));
-	if(result != OK)  return ABORT;
-
-	// Write number of tracks
+	// Write number of tracks (2 bytes)
 	// This is a temporary value since type 1 & 2 files may contain more tracks
-	byteval = (byte) (1 & 0xff);
-	result = WriteRawBytes(fout, &byteval, 1L);
+	b1 = 0; b0 = 1;
+	result = WriteRawBytes(fout, &b1, 1L);
+	if(result != OK)  return ABORT;
+	result = WriteRawBytes(fout, &b0, 1L);
 	if(result != OK)  return ABORT;
 
 	// Write division of quarter-note
@@ -394,6 +399,14 @@ int NewTrack(void) {
 	if(MIDIfileType != 2) {
 		BPPrintMessage(0,odError,"=> Err.NewTrack(). This is not a type-2 file");
 		}
+	if(MIDIfileTrackNumber >= MAX_MIDI_TRACKS) { // 2026-12-03
+		// The number of tracks is written in 2 bytes: go on in the current track
+		if(MIDIfileTrackNumber == MAX_MIDI_TRACKS) {
+			BPPrintMessage(0,odWarning,"=> The MIDI file has reached %d tracks: the next items will be written in its last track\n",MAX_MIDI_TRACKS);
+			MIDIfileTrackNumber++; // Warn only once
+			}
+		return OK;
+		}
 
 	// finish the current track
 	result = WriteEndOfTrack(OpenMIDIfilePtr);
@@ -406,23 +419,38 @@ int NewTrack(void) {
 
 // Finishes writing the track and MIDI header, then calls CloseMIDIFile2()
 int CloseMIDIFile(void) {
-	int result;
-	byte byteval;
+	int result,ntracks;
+	long trackstart;
+	byte b0,b1;
 
 	if(!MIDIfileOpened) return(OK);
 	// BPPrintMessage(0,odInfo,"Closing MIDI file\n");
 	result = WriteEndOfTrack(OpenMIDIfilePtr);
 	if(result == OK) {
-		// FIXME: Even if the track is empty, we should probably still count it, right?
-		if(MIDIfileTrackEmpty) MIDIfileTrackNumber--;
-		// Write again number of tracks
-		result = fseek(OpenMIDIfilePtr, sizeof(header1) + 1 + sizeof(header2), SEEK_SET);
+		ntracks = MIDIfileTrackNumber;
+		if(ntracks > MAX_MIDI_TRACKS) ntracks = MAX_MIDI_TRACKS; // See NewTrack()
+		else if(MIDIfileTrackEmpty && ntracks > 1) {
+			// 2026-12-03 The last track has no events (e.g. the one started by NewTrack() after the last item of a type-2 file): remove it from the file, otherwise it would be there without being counted. A single track is kept, even empty.
+			trackstart = MidiLen_pos - (long) sizeof(MTrk);
+			if(fflush(OpenMIDIfilePtr) == 0
+#if defined(_WIN64)
+					&& _chsize(_fileno(OpenMIDIfilePtr),trackstart) == 0
+#else
+					&& ftruncate(fileno(OpenMIDIfilePtr),(off_t)trackstart) == 0
+#endif
+					) ntracks--;
+			// If it failed, the empty track stays and is counted
+			}
+		// Write again number of tracks (2 bytes)
+		result = fseek(OpenMIDIfilePtr, NTRKS_POS, SEEK_SET);
 		if(result != 0) {
 			result = MISSED;
 			}
 		else {
-			byteval = (byte) (MIDIfileTrackNumber & 0xff);
-			result = WriteRawBytes(OpenMIDIfilePtr, &byteval, 1L);
+			b1 = (byte) ((ntracks >> 8) & 0xff);
+			b0 = (byte) (ntracks & 0xff);
+			result = WriteRawBytes(OpenMIDIfilePtr, &b1, 1L);
+			if(result == OK) result = WriteRawBytes(OpenMIDIfilePtr, &b0, 1L);
 			}
 		}
 	// Need to close the file and cleanup even if the above fails!

@@ -1,8 +1,9 @@
 // CompileGrammar.c (BP3)
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -313,12 +314,15 @@ int CompileGrammar(int verbose,t_gram* p_gram) {
 				if(Panic || EmergencyExit) return(ABORT);
 				else return(i);
 				}
-			if(verbose) {
+			// 2026-12-03 Errors are shown even if !verbose, i.e. when a grammar is reloaded in live coding (FirstGrammar = FALSE): they were hidden, and a fatal error did not stop the compilation - fixed by Claude
+			{
 				Print(wTrace,"\n");
 				fatal = ShowError(i,igram,irul);
 				Print(wTrace,"??? ");
 				Println(wTrace,*p_line);
 				Print(wTrace,"\n");
+				// Print() is silent in live coding: the first errors are shown this way
+				if(!FirstGrammar && N_err < 10) BPPrintMessage(1,odError,"=> %s=> ??? %s\n",Message,*p_line);
 				}
 			N_err++;
 			if(fatal) {

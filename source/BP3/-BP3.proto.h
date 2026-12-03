@@ -1,6 +1,7 @@
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -594,6 +595,10 @@ int SendMIDIstream(int,char**,int);
 int WaitABit(long);
 // int CheckMIDIbytes(int);
 void strip_newline(char*);
+char *MIDIPortNumber(int,int);
+#if defined(__linux__)
+int AlsaPortOf(char*);
+#endif
 // int mExpandSelection(int);
 // int mOMS(int);
 void adjust_prefix(char*);
@@ -608,12 +613,16 @@ char* read_file(const char*);
 int LoadSettings(const char*,int);
 int LoadAlphabet(int);
 int ReloadGrammar(void);
+int LiveGrammarWaiting(void);
+int CompileLiveGrammar(void);
+void RememberGrammarText(void);
 int ReloadSettings(void);
 int OpenAndReadFile(const char*,char**);
 int LoadObjectPrototypes(int,int);
 int LoadObjectPrototypesJSON(const char*);
 int LoadObjectPrototypesOldFormat(int,int);
 int path_exists(char*);
+char* ImagesBaseName(void);
 int OpenApplication(OSType);
 int FindMatchingFileNamePrefix(/*const*/ char* name);
 int FindMatchingFileNameExtension(/*const*/ char* name);

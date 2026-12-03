@@ -1,8 +1,9 @@
 // SetObjectFeatures.c (BP3) 
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -400,6 +401,9 @@ int SetObjectParams(int part_of_score,int level,int nseq,long k,int j,CurrentPar
 			(*currentinstancevalues)[paramindex].mode = mode;
 			// 2026-11-10: an additional parameter (e.g. "oops") that was never assigned a value takes the default value
 			// of the instrument in CscoreWrite(). Its v0 and v1 were 0, which was combined with the values of the score - fixed by Claude
+			// 2026-12-03: the object takes the values written right before it, which are no longer fresh for the next ones
+			(*currentinstancevalues)[paramindex].fresh = (*((*p_contparameters)[level].values))[paramindex].fresh;
+			(*((*p_contparameters)[level].values))[paramindex].fresh = FALSE;
 			if(paramindex <= IPANORAMIC) (*currentinstancevalues)[paramindex].known = TRUE;
 			else (*currentinstancevalues)[paramindex].known = (*((*p_contparameters)[level].values))[paramindex].known;
 			if(trace_set_variation) BPPrintMessage(0,odInfo,"-> start value v0 = %.2f, end value v1 = %.2f, mode = %d, paramindex = %d\n",v0,v1,mode,paramindex);
@@ -1812,6 +1816,7 @@ int AssignValue(int index,double value,int p,int level,long* p_kmx,
 		= value;
 	(*((*p_contparameters)[level].values))[index].active = TRUE;
 	(*((*p_contparameters)[level].values))[index].known = TRUE;
+	(*((*p_contparameters)[level].values))[index].fresh = TRUE; // 2026-12-03
 	RememberParameter(index,p_currentparameters,value,(*((*p_contparameters)[level].values))[index].mode); // 2026-11-12 - fixed by Claude
 
 

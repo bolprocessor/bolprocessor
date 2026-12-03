@@ -1,8 +1,9 @@
 // CompileProcs.c (BP3)
 
 /*  This file is a part of Bol Processor
-    Copyright (c) 1990-2000 by Bernard Bel, Jim Kippen and Srikumar K. Subramanian
-    All rights reserved. 
+    This project was initiated by Bernard Bel in 1981 and further implemented
+    with the help of Jim Kippen, Srikumar K. Subramanian and Anthony Kozar.
+    Copyright (c) 1981-2026 by Bernard Bel and contributors
     
     Redistribution and use in source and binary forms, with or without
     modification, are permitted provided that the following conditions are met: 
@@ -1325,19 +1326,29 @@ int GetPerformanceControl(char **pp,int arg_nr,int *p_n,int quick,long *p_u,long
 #ifdef __BP3_WASM__
 			if(strcmp(line,"0") == 0) k = 0;
 #else
-			if(strcmp(line,"0") == 0 || (!OutCsound && !rtMIDI && !WriteMIDIfile && !EventListOn)) {
+			if(strcmp(line,"0") == 0) {
 				k = 0;
 				if(trace_scale) BPPrintMessage(0,odInfo,"_scale(0,…) found in compilation\n");
 				}
 #endif
 			else {
+				// 2026-12-03 Without an output that uses scales (action 'compile', COMPILE GRAMMAR button, BP score), the scale is still ignored (k = 0),
+				// but the note names of a known scale are recorded as with the other outputs. Before, notes named after the scale (e.g. 'fap3' in -gr.tryScales,
+				// 'sa3' in -gr.Nadaka) were errors in these cases, while the grammar compiled with a MIDI file or real-time MIDI - fixed by Claude
+				int noscaleoutput = FALSE;
+#ifndef __BP3_WASM__
+				noscaleoutput = (!OutCsound && !rtMIDI && !WriteMIDIfile && !EventListOn);
+#endif
 				k = FixStringConstant(line);
 				if(k < 0) return(k);
 				i_scale = FindScale(k);
+				if(noscaleoutput) k = 0;
 				if(i_scale > NumberScales) {
-					my_sprintf(Message,"Instruction \"_scale(%s,...)\" is illicit as this name is unknown\n",*((*p_StringConstant)[k]));
-					Print(wTrace,Message);
-					return(ABORT);
+					if(!noscaleoutput) {
+						my_sprintf(Message,"Instruction \"_scale(%s,...)\" is illicit as this name is unknown\n",*((*p_StringConstant)[k]));
+						Print(wTrace,Message);
+						return(ABORT);
+						}
 					}
 				else {
 					Exported_scale[i_scale] = FALSE;
