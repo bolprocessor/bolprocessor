@@ -149,7 +149,7 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 		ItemNumber++;
 	//  BPPrintMessage(1,odInfo,"@@ 👉 %ld !!!\n",(long)ItemNumber);
 		// note 15 (real-time Csound)
-		if((!CsoundRT || CsRTDumpName != NULL) && (MaxItemsProduce > 0) && ItemNumber > MaxItemsProduce) { // No limit in real-time Csound, as in real-time MIDI, except with --rt-dump
+		if(!Create_set && (!CsoundRT || CsRTDumpName != NULL) && (MaxItemsProduce > 0) && ItemNumber > MaxItemsProduce) { // 2026-12-03 No limit in an AI training set, whose samples each count as an item: only the first MaxItemsProduce samples got MIDI events - fixed by Claude // No limit in real-time Csound, as in real-time MIDI, except with --rt-dump
 			if(ItemNumber == (MaxItemsProduce + 1L)) BPPrintMessage(1,odInfo,"👉 %ld items have been produced\n",(long)(ItemNumber - 1L));
 			return(OK);
 			}

@@ -771,7 +771,7 @@ QUEST2:
 			
 		// note 22
 		/* Last object must not be played legato */ // Revised by BB 2022-03-02 
-		if((PlayChunks && !LastChunk) || AllItems || Improvize) {
+		if((PlayChunks && !LastChunk && !Create_set) || AllItems || Improvize) { // 2026-12-03 Not in an AI training set, whose samples (chunks) are played separately: the legato of every sample but the last was suppressed - fixed by Claude
 		// Suppressing last legato
 		//	BPPrintMessage(0,odError,"\nSuppressing last legato\n");
 			i = (*p_imaxseq)[nseq] - 1L;
