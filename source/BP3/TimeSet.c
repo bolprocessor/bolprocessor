@@ -769,20 +769,26 @@ QUEST2:
 			}
 		else if(imax < 0 && trace_timeset) BPPrintMessage(0,odInfo,"\n=> imax = %ld for nseq = %ld\n",(long)imax,(long)nseq);
 			
-		// note 22
-		/* Last object must not be played legato */ // Revised by BB 2022-03-02 
-		if((PlayChunks && !LastChunk && !Create_set) || AllItems || Improvize) { // 2026-12-03 Not in an AI training set, whose samples (chunks) are played separately: the legato of every sample but the last was suppressed - fixed by Claude
-		// Suppressing last legato
-		//	BPPrintMessage(0,odError,"\nSuppressing last legato\n");
+		}
+
+	// note 22
+	/* Last object must not be played legato */ // Revised by BB 2022-03-02 
+	// 2026-12-03 Not in an AI training set, whose samples (chunks) are played separately: the legato of every sample but the last was suppressed.
+	// Only an object ending at the end of the chunk or item ('tmax', known once all lines are done), which would overlap the next one, loses its legato.
+	// Before, the last object of every line lost it, even one ending long before the end (e.g. a '_legato(20)' note 12 s before the end) - fixed by Claude
+	if((PlayChunks && !LastChunk && !Create_set) || AllItems || Improvize) {
+		for(nseq=0; nseq <= (*p_nmax); nseq++) {
 			i = (*p_imaxseq)[nseq] - 1L;
+			if(i < ZERO) continue;
 			while((k=(*((*p_Seq)[nseq]))[i]) <= 0 || (*p_Instance)[k].object <= 1) {
 				i--;
 				if(i < ZERO) break;
 				}
-			if(i > ZERO) {
+			if(i > ZERO && k > 1 && k <= (*p_kmx)) {
+				if(((*p_Instance)[k].endtime + (*p_Instance)[k].truncend) < ((*p_tmax) - 1)) continue; // Ends before the end of the chunk: legato kept
 				a = (*p_Articul)[k];
 				if(a > 127) a = a - 256;
-				if(a > 0 && k > 1) (*p_Articul)[k] = 0;
+				if(a > 0) (*p_Articul)[k] = 0;
 				}
 			}
 		}
