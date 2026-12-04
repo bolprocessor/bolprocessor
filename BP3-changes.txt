@@ -7,13 +7,16 @@ Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
 
-2026-12-01 -> 2026-12-03 (version 3.8.0)
+2026-12-01 -> 2026-12-04 (version 3.8.0)
 This version is allowing the import of a MIDI file and its "translation" to a Bol Processor score.
 Read: https://bolprocessor.org/importing-midifiles/
 This was made possible by training Claude Opus 5.5 with thousands of examples (read more at https://bolprocessor.org/ai-recognition-of-polymetric-notation/) and the knowledge it got of Bol Processor syntax (read https://bolprocessor.org/bol-processor-syntax/).
 However, the converter still works even if the AI agent has not been installed or is deactivated.
 The same technique is applied to the capture of MIDI events, read:
 https://bolprocessor.org/capture-midi-input/
+To "translate" a sound file to a Bol Processor score, read:
+https://bolprocessor.org/importing-soundfile/
+
 Keyboard command-s (MacOS) or control-s (Windows, Linux) are now recognised to save the page.
 
 

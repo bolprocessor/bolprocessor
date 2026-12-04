@@ -85,6 +85,7 @@ static int WriteEndOfTrack(FILE* fout);
 static int WriteRawBytes(FILE* fout, byte* data, size_t numbytes);
 static int WriteVarLenQuantity(FILE* fout, dword value, dword *tracklen);
 static int CloseMIDIFile2(void);
+static unsigned long MIDIfileDivision(void);
 
 int trace_writing_midi_file = 0;
 
@@ -177,10 +178,7 @@ static int WriteMIDIFileHeader(FILE* fout) {
 	if(result != OK)  return ABORT;
 
 	// Write division of quarter-note
-	if(Pclock > 0.)
-		deltatimesinquarternote = (Pclock * 1000L) / Qclock;
-	else
-		deltatimesinquarternote = 1000L;
+	deltatimesinquarternote = MIDIfileDivision();
 	b0 = (byte) (deltatimesinquarternote & 0xff);
 	b1 = (byte) ((deltatimesinquarternote >> 8) & 0xff);
 	result = WriteRawBytes(fout, &b1, 1L);
@@ -242,10 +240,10 @@ static int WriteBeginningOfTrack(FILE* fout, int inclMetaEvts, int isTempoOnlyTr
 		result = WriteRawBytes(fout, tempo_sig, sizeof(tempo_sig));
 		if(result != OK)  return ABORT;
 
-		if(Pclock > 0.)	// Striated time, or measured smooth time
-			quarternotedur = (Pclock * 1000000L) / Qclock;
-		else
-			quarternotedur = 1000000L;
+		// Events are written in ticks of 1 ms, so a quarter note (the division, in ticks)
+		// lasts exactly division x 1000 microseconds. Computing it from Pclock/Qclock gave
+		// e.g. 272727 for a division of 272 (beat of 3000/11 ms): MIDI files played 0.27 % slow
+		quarternotedur = 1000L * MIDIfileDivision();
 		b0 = (byte) (quarternotedur & 0xff);
 		b1 = (byte) ((quarternotedur >> 8) & 0xff);
 		b2 = (byte) ((quarternotedur >> 16) & 0xff);
@@ -537,6 +535,23 @@ int Writedword(FILE* fout, dword x, int n) {
 		10000001 11010101 11001111 01100000
 		which is 0x81 D5 CF 60 in hexadecimal.
  */
+/* Ticks per quarter note of the MIDI file: the beat of the metronome in ms (1000 without
+   a metronome), rounded, as the dates of events are written in ms. Between 1 and 16777,
+   since the tempo, 1000 times this value in microseconds, is written in 3 bytes (and a
+   division must be below 32768: higher values mean SMPTE time). Since 2026-12-04. */
+static unsigned long MIDIfileDivision(void) {
+	double ms;
+
+	if(Pclock > 0. && Qclock > 0.)	// Striated time, or measured smooth time
+		ms = (Pclock * 1000.) / Qclock;
+	else
+		ms = 1000.;
+	ms = floor(ms + 0.5);
+	if(ms < 1.) ms = 1.;
+	if(ms > 16777.) ms = 16777.;
+	return (unsigned long) ms;
+	}
+
 static int WriteVarLenQuantity(FILE* fout, dword value, dword *tracklen) {
 	int  result;
 	byte varlen[4];
