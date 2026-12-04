@@ -341,6 +341,8 @@ extern float EndFadeOut,AdvanceTime;
 extern double CsScoreEnd;
 extern int CsoundRT, CsoundRTport, CsoundRTMidiDelay;
 extern int SuperColliderRT, SuperColliderResource, OSCRT;
+extern volatile int MIDIQuitRequested, PlayAgainRequested, MuteNotesOff;
+extern int InteractionIgnored;
 extern int OSCCsoundPort, OSCCsoundAdvance;
 extern char* OSCCsoundInstruments;
 extern int ObjectCsPitchFormat[MAXINSTRUMENTS], ObjectCsPitchIndex[MAXINSTRUMENTS];

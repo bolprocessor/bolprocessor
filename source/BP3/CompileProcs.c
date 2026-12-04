@@ -223,6 +223,7 @@ int CreateEventScript(char *x,int quick) {
 			if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Created script instruction: [%d] “%s”\n",Jscriptline,x);
 			}
 		}
+	else return(i); // 2026-12-04 Index of the identical instruction found: it returned the index of the last instruction created - fixed by Claude
 	return(Jscriptline);
 	}
 

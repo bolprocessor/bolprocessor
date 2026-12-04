@@ -16,6 +16,8 @@ The same technique is applied to the capture of MIDI events, read:
 https://bolprocessor.org/capture-midi-input/
 To "translate" a sound file to a Bol Processor score, read:
 https://bolprocessor.org/importing-soundfile/
+Interactive processes (from BP2) have been implemented again, also in real-time Csound and SuperCollider:
+https://bolprocessor.org/interactions-in-midi-and-csound/
 
 Keyboard command-s (MacOS) or control-s (Windows, Linux) are now recognised to save the page.
 

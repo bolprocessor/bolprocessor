@@ -674,7 +674,9 @@ int SetTempo(void) {
 
 	if(PedalOrigin != -1) {
 		speed_change = PedalPosition - PedalOrigin;
-		speedratio = exp((double)((double) speed_change * Ke));
+		// 2026-12-04 The range R of "IN set tempo controller" is the ratio of a change of 64 (2 by default, Ke) - fixed by Claude
+		if(SpeedRange > 1.) speedratio = exp((double) speed_change * log(SpeedRange) / 64.);
+		else speedratio = exp((double)((double) speed_change * Ke));
 		if(speedratio > 20.) speedratio = 20.;
 		if(speedratio < 0.05) speedratio = 0.05;
 		Nalpha = (long) (speedratio * 100L);

@@ -55,7 +55,7 @@
 Read https://bolprocessor.org/real-time-midi/
 This is the real-time MIDI mode when a MIDI device is connected to an input.
 In this mode, BP3 is able to respond in real time to MIDI messages that are assigned certain tasks.
-• For instance, instruction (not yet implemented)
+• For instance, instruction
         Control parameter K1 = #7 channel 16
     instructs controller #7 on channel 16 to fix the value of parameter K1.
     This parameter may control weights in grammar rules, velocities, etc. (see "Variable arguments")

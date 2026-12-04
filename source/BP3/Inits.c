@@ -234,6 +234,7 @@ int Inits(void) {
 		= ScriptExecOn = 0;
 	Jcontrol = -1;
 	for(i=0; i < MAXPARAMCTRL; i++) ParamControl[i] = ParamKey[i] = ParamChan[i] = -1;
+	ResetInteraction(); // 2026-12-04 The keys of the tasks of interaction files were 0, so each instruction of an interaction file was "already controlled" (they check Chan != -1)
 	MaxRul = 0;
 	MaxGram = 0;
 	Gram.trueBP = Gram.hasTEMP = Gram.hasproc = FALSE;
@@ -559,7 +560,10 @@ int Ctrlinit(void) {
 
 	if(Gram.p_subgram == NULL || Gram.number_gram < 1) return(OK);
 	for(i=1; i < MAXPARAMCTRL; i++) {
-		k = ParamValue[i] = ParamInit[i];
+		// 2026-12-04 A parameter set by MIDI input (Control param, Velocity param, e.g. in an interaction file) keeps the value received:
+		// Compute() calls Ctrlinit() for each item, which reset it to its initial value, so the controller or key had no effect - fixed by Claude
+		if(ParamChan[i] != -1 && ParamValue[i] != INT_MAX) k = ParamValue[i];
+		else k = ParamValue[i] = ParamInit[i];
 		if(k == INT_MAX) continue;
 		// FIXME ? Can we make this more efficient by resetting all ParamValue[],
 		// then only looping over the grammar rules once, and if ctrl > 0 or

@@ -183,6 +183,7 @@ static int OSCCsoundEligible(int instrument);
 static void OSCCsoundPush(double time,const char* head,const char* rest);
 static int OSCCsoundSendDue(UInt64 now,double barrier,double until);
 static void CsRTStopCsound(struct sockaddr_in* p_address,int port);
+static void CsRTStopAll(void);
 static UInt64 CsRTDateToClock(double date);
 static void CsRTLine(char* line);
 static int CsRTPush(CsRTEvent** p_list,long* p_size,long* p_max,CsRTEvent* p_e,int sorted);
@@ -685,6 +686,15 @@ static int CsRTSendDue(void) {
 		else CsRTSent[j++] = CsRTSent[i];
 		}
 	CsRTSentSize = j;
+	if(MuteNotesOff) {
+		// 2026-12-04 Key of "IN Mute ON" received (HandleInputEvent()): the notes sounding, or sent and not yet started, are turned off as with the PAUSE button (Csound: turnoff3/turnoff2; SuperCollider: /clearSched and gate 0). In real-time OSC the /bp/off messages are still sent, so nothing is needed - fixed by Claude
+		MuteNotesOff = FALSE;
+		if(CsRTDump == NULL && !OSCRT) {
+			CsRTStopAll();
+			for(i = 0; i < CsRTSentSize; i++) CsRTFreeEvent(&CsRTSent[i]); // Turned off: nothing to send again after a pause
+			CsRTSentSize = 0;
+			}
+		}
 	barrier = (CsRTDump != NULL) ? -1. : CsRTBarrier(); // Scripts are not executed with --rt-dump
 	sent = 0L;
 	while(sent < CsRTQueueSize) {
@@ -703,6 +713,12 @@ static int CsRTSendDue(void) {
 		if(delay > (OSCRT ? 0. : CSRT_LOOKAHEAD)) break; // Real-time OSC: at the date of the event
 		// note 10
 		if(OSCRT && delay < 0. && delay > -0.05) delay = 0.; // A few milliseconds late since the loop checks the queue every 2 ms
+		if(Mute && CsRTDump == NULL && (e.head[0] == 'i' || (OSCRT && strcmp(e.head,"off") != 0))) {
+			// 2026-12-04 "IN Mute ON": notes are not sent until "IN Mute OFF" (OSC: /bp/off messages are) - fixed by Claude
+			sent++;
+			CsRTFreeEvent(&e);
+			continue;
+			}
 		if(delay < 0.) {
 			// Late, e.g. because computing the item took longer than the end of the previous one: the rest of the performance is shifted
 			CsRTOrigin += (UInt64)(-delay * 1000000.);

@@ -456,7 +456,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 	// ===========================
 
 	// note 8
-	for(occurrence = 0; occurrence < Nplay || SynchroSignal == PLAYFOREVER; occurrence++) {
+	// 2026-12-04 TakePlayAgain(): one more performance once the key of "IN Play again item" has been received (Interaction.c)
+	for(occurrence = 0; occurrence < Nplay || SynchroSignal == PLAYFOREVER || TakePlayAgain(); occurrence++) {
 		result = OK;
 		if((result=stop(1,"MakeSound")) != OK) goto OVER;
 		if(SkipFlag) goto OVER;
@@ -589,6 +590,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 			}
 		if(trace_makesound)
 			BPPrintMessage(0,odInfo,"Tcurr = %ld, occurrence = %d, t0 = %ld (ms), t1 = %ld (ms), Time_res = %ld\n\n",(long)Tcurr,occurrence,(long)t0,(long)t1,(long)Time_res);
+		// 2026-12-04 "Synchronize start": the item waits for the key of "IN Start play" (Interaction.c)
+		if(occurrence == 0 && (result = SynchronizeStartWait(1000L * Tcurr * Time_res)) != OK) goto OVER;
 			
 		if(cswrite && (result=WriteCsoundTempo(torigin)) != OK) goto OVER;
 
@@ -836,6 +839,9 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 						rs = 0;
 						}
 					
+					// 2026-12-04 Synchronisation tags <<Wx>> attached to this object: wait for their keys ("IN Synchro tag", Interaction.c)
+					if((*p_ObjectSpecs)[kcurrentinstance] != NULL && WaitList(kcurrentinstance) != NULL
+							&& (result = SynchroTagWaits(kcurrentinstance,1000L * Tcurr * Time_res)) != OK) goto OVER;
 					// Reset tick cycle if requested
 					Tcurr = (t0 + t1) / Time_res;
 					if(trace_makesound) 

@@ -414,6 +414,7 @@ int CompileCheck(void) {
 	if(r == OK) {
 	//	BPPrintMessage(1,odInfo,"FirstGrammar = %d\n",FirstGrammar);
 		if(!check_no_copy) CopyGramcompileToGram(FirstGrammar);
+		if(compiled && (r = ApplyInteraction()) != OK) return(r); // 2026-12-04 CompileGrammar() resets the parameters Kx set by the interaction file (Interaction.c)
 		if(compiled) RememberGrammarText(); // 2026-12-03 Restored by CompileLiveGrammar() if a grammar loaded in live coding does not compile
 		}
 	return(r);

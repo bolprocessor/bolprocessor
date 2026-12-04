@@ -462,6 +462,17 @@ int DeleteTemplates(void);
 int MakeSound(long*,unsigned long,int,long,long,Milliseconds**);
 int SendMIDIevent(int,int,int,int,int,int,int,Milliseconds,int,int*);
 
+// Interaction.c (ResetInteraction() is declared above)
+int InteractionAllowed(int);
+int ApplyInteraction(void);
+int AddKeyWait(int,int,unsigned long);
+int SynchroTagWaits(long,unsigned long);
+int SynchronizeStartWait(unsigned long);
+int OnKeyAdd(int,int,int);
+int OnKeyReceived(int,int);
+int OnKeyExecute(void);
+int TakePlayAgain(void);
+
 // TimeBase.c
 int LoadTimeBase(const char*);
 int TimeBaseStartItem(Milliseconds,Milliseconds);

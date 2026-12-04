@@ -71,6 +71,11 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 	if(ScriptNrArg(i_script) > 0) MystrcpyTableToString(MAXLIN,line,ScriptLine.arg,0);
 	else line[0] = '\0';
 	if(trace_script) BPPrintMessage(0,odInfo,"DoScript instruction = %d\n",instr);
+	if(wind == wInteraction && !InteractionAllowed(instr)) {
+		// 2026-12-04 Instruction of an interaction file ("-in") that has no effect in BP3: reported by ApplyInteraction() - fixed by Claude
+		InteractionIgnored = TRUE;
+		return(OK);
+		}
 	switch(instr) {
 	/*	case 0:	// Expand selection
 			if(wind == wInteraction || wind == wGlossary) return(MISSED);
@@ -211,12 +216,14 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			break;
 		case 15:	// Velocity parameter _Kx_ from _note_ channel _1..16_
 	//		if(wind == wGlossary) return(MISSED);
-			if(!check) return(OK);
+			// 2026-12-04 Done when checking (_script() of a grammar, executed while compiling) and when executing (interaction file, ApplyInteraction()).
+			// It was done only when checking, so an interaction file could not set it - fixed by Claude
 			i = (*(ScriptLine.intarg))[0];
 			oldparamchan = ParamChan[i];
 			oldparamkey = ParamKey[i];
 	//		if(CheckUsedKey(p_keyon,1,2) != OK) return(MISSED);
 			ParamKey[i] = (*(ScriptLine.intarg))[1];
+			ParamControl[i] = -1; // 2026-12-04 No longer set by a controller as well - fixed by Claude
 			ParamControlChan = ParamChan[i] = (*(ScriptLine.intarg))[2];
 			if(TraceMIDIinteraction && (oldparamchan != ParamChan[i] || oldparamkey != ParamKey[i]))
 				BPPrintMessage(0,odInfo,"Script: K%d will be set by key %d chan %d\n",i,ParamKey[i],ParamChan[i]);
@@ -1299,7 +1306,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 		case 98:	// IN Control tempo controller #"0..127" channel "1..16" range "float"
 			if(wind == wGlossary) return(MISSED);
 			if(check) return(OK);
-			if(wind == wInteraction && SynchronizeStartChan != -1) {
+			if(wind == wInteraction && SpeedChan != -1) { // 2026-12-04 It tested SynchronizeStartChan - fixed by Claude
 				my_sprintf(Message,"Tempo is already controlled by controller #%ld channel %ld\n",
 					(long)SpeedCtrl,(long)SpeedChan);
 				Print(wTrace,Message);
@@ -1308,6 +1315,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			SpeedCtrl = (*(ScriptLine.intarg))[0];
 			SpeedChan = (*(ScriptLine.intarg))[1];
 			SpeedRange = (*(ScriptLine.floatarg))[2];
+			PedalOrigin = -1; // 2026-12-04 The next value of the controller is the reference of the tempo (Ctrl_adjust())
 			break;
 		case 99:	// IN Set computation time to 'v' key "note" channel "1..16"
 			if(wind == wGlossary) return(MISSED);
@@ -1392,7 +1400,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			break;
 		case 105:	// Control parameter _Kx_ from #_0..127_ channel _1..16_
 		//	if(wind == wGlossary) return(MISSED);
-			if(!check) return(OK);
+			// 2026-12-04 Done when checking and when executing, see case 15 - fixed by Claude
 			i = (*(ScriptLine.intarg))[0];
 			oldparamchan = ParamChan[i];
 			oldparamcontrol = ParamControl[i];
@@ -1403,6 +1411,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 				return(MISSED);
 				} */
 			ParamControl[i] = (*(ScriptLine.intarg))[1];
+			ParamKey[i] = -1; // 2026-12-04 No longer set by the velocity of a key as well - fixed by Claude
 			ParamControlChan = ParamChan[i] = (*(ScriptLine.intarg))[2];
 			if(TraceMIDIinteraction && (oldparamchan != ParamChan[i] || oldparamcontrol != ParamControl[i]))
 				BPPrintMessage(0,odInfo,"Script: Parameter K%d will be set by controller #%d chan %d\n",i,ParamControl[i],ParamChan[i]);
@@ -1530,12 +1539,12 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			rtMIDI = FALSE;  
 			break;
 		case 129:  	// Synchronize start OFF
-			if(wind == wInteraction || wind == wGlossary) return(MISSED);
+			if(wind == wGlossary) return(MISSED); // 2026-12-04 Accepted in an interaction file
 			if(check) return(OK);
 			SynchronizeStart = FALSE; 
 			break;
 		case 130:  	// Synchronize start ON
-			if(wind == wInteraction || wind == wGlossary) return(MISSED);
+			if(wind == wGlossary) return(MISSED); // 2026-12-04 Accepted in an interaction file
 			if(check) return(OK);
 			SynchronizeStart = TRUE; 
 			break;
@@ -1725,15 +1734,9 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 		//	if(wind != wInteraction) return(MISSED);
 			if(CheckUsedKey(p_keyon,0,1) != OK) return(MISSED);
 			if(check) return(OK);
-			if(++Jinscript >= Maxinscript) {
-				if((p_INscript = (INscripttype**) IncreaseSpace((Handle)p_INscript)) == NULL)
-					return(ABORT);
-				Maxinscript = MyGetHandleSize((Handle)p_INscript) / sizeof(INscripttype);
-				for(i = Jinscript; i < Maxinscript; i++) (*p_INscript)[i].chan = -1; // 2024-05-24
-				}
-			((*p_INscript)[Jinscript]).key = (*(ScriptLine.intarg))[0];
-			((*p_INscript)[Jinscript]).chan = (*(ScriptLine.intarg))[1]; 
-			((*p_INscript)[Jinscript]).scriptline = (*(ScriptLine.intarg))[2];
+			// 2026-12-04 Kept in its own list (Interaction.c): in the INscript list, which holds the waits of _script(), the key released
+			// a wait instead of executing the instruction, and the index of the instruction was read as the number of a wait instruction - fixed by Claude
+			if(OnKeyAdd((*(ScriptLine.intarg))[0],(*(ScriptLine.intarg))[1],(*(ScriptLine.intarg))[2]) != OK) return(MISSED);
 			break;
 		case 162:	// Graphic Color ON
 			if(check) return(OK);
@@ -1899,6 +1902,19 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 				} */
 			MuteOnKey = (*(ScriptLine.intarg))[0];
 			MuteOnChan = (*(ScriptLine.intarg))[1];
+			break;
+		case 194:	// IN Synchronize start ON-OFF "note" channel "1..16" (2026-12-04): the key turns "Synchronize start" on or off (ChangeStatus())
+			if(wind == wGlossary) return(MISSED);
+			if(check) return(OK);
+			if(wind == wInteraction && SynchronizeStartChan != -1) {
+				Print(wTrace,"'Synchronize start ON-OFF' is already controlled by ");
+				PrintThisNote(-1,SynchronizeStartKey,SynchronizeStartChan,wTrace,Message);
+				Print(wTrace,"\n");
+				return(MISSED);
+				}
+			if(CheckUsedKey(p_keyon,0,1) != OK) return(MISSED);
+			SynchronizeStartKey = (*(ScriptLine.intarg))[0];
+			SynchronizeStartChan = (*(ScriptLine.intarg))[1];
 			break;
 		case 189:	// IN Mute OFF "note" channel "1..16"
 			if(wind == wGlossary) return(MISSED);
@@ -2175,7 +2191,17 @@ BADCREATOR:
 			if(p_Script == NULL && GetScriptSpace() != OK) {
 				r = ABORT; goto QUIT;
 				}
-			n = CreateEventScript(&(*p_args)[i],FALSE);
+			n = -1;
+			if((*h_ScriptIndex)[k] == 161) {
+				// 2026-12-04 "IN On NOTE channel C do INSTRUCTION": the instruction is checked, not executed (CreateEventScript() with 'quick'),
+				// otherwise it was performed when loading the interaction file. An identical instruction is reused - fixed by Claude
+				for(ii = 1; ii <= Jscriptline; ii++)
+					if((*p_Script)[ii] != NULL && Mystrcmp((*p_Script)[ii],&(*p_args)[i]) == 0) {
+						n = ii; break;
+						}
+				if(n < 0) n = CreateEventScript(&(*p_args)[i],TRUE);
+				}
+			else n = CreateEventScript(&(*p_args)[i],FALSE);
 			if(n < 0) {
 				r = n; goto QUIT;
 				}

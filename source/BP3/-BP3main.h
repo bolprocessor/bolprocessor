@@ -414,6 +414,9 @@ int CsoundRT = FALSE, CsoundRTport = 0, CsoundRTMidiDelay = 46; // Real-time Cso
 int ObjectCsPitchFormat[MAXINSTRUMENTS], ObjectCsPitchIndex[MAXINSTRUMENTS]; // 2026-11-27 Pitch format and argument of each instrument index of the '-cs' file loaded before a '-sc' file, i.e. of the Csound scores of sound-objects (-1 = unknown), see CscoreWrite()
 int SuperColliderRT = FALSE, SuperColliderResource = FALSE; // SuperColliderResource: a "-sc" file has been loaded (option "-sc"), whose instrument names are SynthDef names. Real-time SuperCollider, option "--scrt port[@host]", see CsoundRealTime.c (CsoundRT is TRUE as well)
 char SuperColliderHost[256] = "127.0.0.1"; // Also the host of real-time OSC
+volatile int MIDIQuitRequested = FALSE, PlayAgainRequested = FALSE, MuteNotesOff = FALSE; // PlayAgainRequested: key of "IN Play again item"; MuteNotesOff: key of "IN Mute ON", sounding notes to be turned off (MaybeWait())
+// 2026-12-04 MIDIQuitRequested: set by the key of "IN Quit" (HandleInputEvent(), MIDI thread), handled by stop()
+int InteractionIgnored = FALSE; // 2026-12-04 Set by DoScript() for an instruction of an interaction file that has no effect in BP3, see Interaction.c
 int OSCRT = FALSE; // 2026-11-21 Real-time OSC (Max, Pd...), option "--osc port[@host]", see CsoundRealTime.c (CsoundRT is TRUE as well)
 int OSCCsoundPort = 0, OSCCsoundAdvance = 0; // 2026-11-29 Real-time OSC: option "--osc-csound port" also sends the score lines to a real-time Csound server on this port, started "--osc-csound-advance ms" earlier, see CsoundRealTime.c
 char* OSCCsoundInstruments = NULL; // 2026-11-29 Option "--osc-csound-instr list": numbers of the instruments sent to Csound, e.g. "3,4,6" (NULL = all)

@@ -161,6 +161,8 @@ int main (int argc, char* args[]) {
 	// some command-line options are applied after loading the settings file
 	result = ApplyArgs(&gOptions);
 	if(result != OK) goto CLEANUP;
+	result = ApplyInteraction(); // 2026-12-04 After the settings and the note convention of the command line, applied again after each compilation (CompileCheck())
+	if(result != OK) goto CLEANUP;
 	
 	TraceMemory = FALSE;
 
@@ -570,6 +572,20 @@ int stop(int now,char* where) {
 	FILE * ptr;
 	int r;
 	if(Panic || EmergencyExit) return ABORT;
+	if((r = OnKeyExecute()) != OK) return r; // 2026-12-04 Instructions of "IN On NOTE channel C do INSTRUCTION" for the keys received (Interaction.c)
+	if(MIDIQuitRequested) {
+		// 2026-12-04 Key of "IN Quit" in the interaction file ("-in"), received by HandleInputEvent(): same as the STOP button - fixed by Claude
+		MIDIQuitRequested = FALSE;
+		WriteTimeFile(TRUE);
+		KeepTimeFile = TRUE;
+		Improvize = PlayAllChunks = FALSE;
+		BPPrintMessage(1,odInfo,"👉 Received the MIDI key that stops the performance (IN Quit, during “%s”)\n",where);
+		Panic = EmergencyExit = TRUE;
+		my_fclose(CapturePtr);
+		CapturePtr = NULL;
+		fflush(NULL);
+		return ABORT;
+		}
 	if((r = ListenToEvents()) != OK) return r;
 	WriteTimeFile(FALSE);
 	UInt64 current_time = getClockTime(); // microseconds
@@ -942,8 +958,10 @@ const char gOptionList[] =
 	"  -tb fname:        load time base file 'fname' (ticks superposed to each item, sent to MIDI files and the MIDI output)\n"
 	"  --mute-ticks:     don't play the ticks of the time base (the graphics show the beats instead)\n"
 	"\n"
+	"  -in fname:        load interaction file 'fname' (tasks assigned to MIDI messages received in real time)\n"
+	"\n"
 	"  These file-type markers currently are recognized but ignored:\n"
-	"      -in  -kb  -md  -mi  -tr  +sc \n"
+	"      -kb  -md  -mi  -tr  +sc \n"
 	"\n"
 /*	"  -de fname        load decisions file 'fname'\n"
 	"  -in fname        load interaction file 'fname'\n"
@@ -1692,6 +1710,16 @@ int LoadInputFiles(const char* pathnames[WMAX]) {
 					strcpy(FileName[iObjects],pathnames[w]);
 					result = LoadObjectPrototypes(0,1);
 					if(result != OK)  return result;
+					break;
+				case wInteraction: // 2026-12-04 Interaction file, applied by ApplyInteraction() (see Interaction.c)
+					BPPrintMessage(0,odInfo, "Reading interaction file: %s\n", pathnames[w]);
+					result = LoadFileToTextHandle(w,(char*)pathnames[w],TEH[w]);
+					if(result != OK)  {
+						BPPrintMessage(0,odError,"=> The interaction file cannot be loaded: %s\n",pathnames[w]);
+						return result;
+						}
+					strcpy(FileName[wInteraction],pathnames[w]);
+					LoadedIn = TRUE;
 					break;
 				case wTimeBase: // 2026-11-25 Ticks superposed to the performance (see TimeBase.c)
 					result = LoadTimeBase(pathnames[w]);

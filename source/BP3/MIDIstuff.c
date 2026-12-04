@@ -405,6 +405,10 @@ int MaybeWait(unsigned long current_time) {
 	int result;
 	if(FirstNoteOn) time = 0L;
 	else time = current_time;
+	if(MuteNotesOff && !CsoundRT) { // 2026-12-04 Key of "IN Mute ON" received (HandleInputEvent()): the notes sounding are turned off here, in the main thread (by CsRTSendDue() in real-time Csound, SuperCollider and OSC)
+		MuteNotesOff = FALSE;
+		AllNotesOffAllChannels(FALSE);
+		}
 	check_stop_instructions(time); // This may set StopPlay to TRUE
 	time_now = getClockTime(); // microseconds
 	i = 0L;
@@ -429,12 +433,13 @@ int MaybeWait(unsigned long current_time) {
 
 
 int HandleInputEvent(const MIDIPacket* packet,MIDI_Event* e,int index) {
-	int x0,x1,x2,filter,c,c0,c1,c2,channel,i,j,jj,r,idummy,eventfound;
+	int x0,x1,x2,filter,c,c0,c1,c2,channel,i,j,jj,r,idummy,eventfound,pressed;
 	long jdummy;
 	unsigned long time_now,thisscripttime;
 	char **p_line;
 
 	x0 = x1 = x2 = 0;
+	r = OK; // 2026-12-04 Returned uninitialised for messages other than notes - fixed by Claude
 	filter = x0 + x1 + x2;  // Will be used later
 
 	STARTCHECK:
@@ -528,7 +533,7 @@ int HandleInputEvent(const MIDIPacket* packet,MIDI_Event* e,int index) {
 					(long)(c0 - c + 1));
 				if(Interactive && ShowMessages) ShowMessage(TRUE,wMessage,Message); */
 				if(Interactive) {
-					(*p_Oldvalue)[c0-c].pressure = c1;
+					(*p_Oldvalue)[c0-c].pressure = e->data1; // 2026-12-04 It was 'c1', not yet read at this point - fixed by Claude
 					ChangedPressure[c0-c] = TRUE;
 					}
 				}
@@ -682,40 +687,45 @@ INTERPRET:
 		}
 //	BPPrintMessage(0,odInfo,"Handling? c0 = %d, c1 = %d, c2 = %d, Interactive = %d\n",c0,c1,c2,Interactive);
 	if(Interactive && (c2 > 0 || c == NoteOn)) {
-		if(EndRepeatChan > 0 && c1 == EndRepeatKey && c0 == (NoteOn+EndRepeatChan-1)) {
+		// 2026-12-04 A NoteOn of velocity 0 (release of a key) doesn't perform the tasks of an interaction file, otherwise a toggle was switched back at once.
+		// It still releases a wait (INscript) - fixed by Claude
+		pressed = (c2 > 0);
+		if(pressed && EndRepeatChan > 0 && c1 == EndRepeatKey && c0 == (NoteOn+EndRepeatChan-1)) {
 			Nplay = 1; SynchroSignal = OFF;
 			ShowMessage(TRUE,wMessage,"Stop repeating!");
 			return(ENDREPEAT);
 			}
 		else {
-		if(MuteOnChan > 0 && c1 == MuteOnKey && c0 == (NoteOn+MuteOnChan-1)) {
+		if(pressed && MuteOnChan > 0 && c1 == MuteOnKey && c0 == (NoteOn+MuteOnChan-1)) {
+			// 2026-12-04 Mute is now applied by sendMIDIEvent() and CsRTSendDue(), and MaybeWait() turns off the notes sounding (MuteNotesOff) - fixed by Claude
+			if(!Mute) MuteNotesOff = TRUE;
 			Mute = TRUE;
-			ShowMessage(TRUE,wMessage,"Received MIDI message telling to mute output");
-			FlashInfo("MUTE is ON...   cmd-space will turn if off");
+			if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Output muted (IN Mute ON)\n");
 			return(OK);
 			}
 		else {
-		if(MuteOffChan > 0 && c1 == MuteOffKey && c0 == (NoteOn+MuteOffChan-1)) {
+		if(pressed && MuteOffChan > 0 && c1 == MuteOffKey && c0 == (NoteOn+MuteOffChan-1)) {
 			Mute = FALSE;
-			ShowMessage(TRUE,wMessage,"Received MIDI message telling to stop muting output");
+			if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Output no longer muted (IN Mute OFF)\n");
 			// HideWindow(Window[wInfo]);
 			return(OK);
 			}
 		else {
-		if(QuitChan > 0 && c1 == QuitKey && c0 == (NoteOn+QuitChan-1)) {
+		if(pressed && QuitChan > 0 && c1 == QuitKey && c0 == (NoteOn+QuitChan-1)) {
 			SkipFlag = FALSE;
-			ShowMessage(TRUE,wMessage,"Abort!");
+			// 2026-12-04 The callers of HandleInputEvent() ignore its result: stop() ends the performance as with the STOP button - fixed by Claude
+			MIDIQuitRequested = TRUE;
 			return(ABORT);
 			}
 		else {
-		if(PlayChan > 0 && c1 == PlayKey && c0 == (NoteOn+PlayChan-1)) {
+		// 2026-12-04 With "Synchronize start", each item waits for this key (SynchronizeStartWait()): the key goes to the waits below (Jinscript).
+		// It returned QUICK, which the callers ignored - fixed by Claude
+		if(pressed && PlayChan > 0 && c1 == PlayKey && c0 == (NoteOn+PlayChan-1) && Jinscript == 0) {
 			SynchroSignal = PLAYNOW;
-			ShowMessage(TRUE,wMessage,"Play now!");
-			return(QUICK);
-			// Used to interrupt TimeSet() and play immediately
+			return(OK);
 			}
 		else {
-		if(EverChan > 0 && c1 == EverKey && c0 == (NoteOn + EverChan - 1)) {
+		if(pressed && EverChan > 0 && c1 == EverKey && c0 == (NoteOn + EverChan - 1)) {
 			SynchroSignal = PLAYFOREVER;
 			ClearMessage();
 			Print(wMessage,"Play forever! (");
@@ -724,7 +734,7 @@ INTERPRET:
 			return(OK);
 			}
 		else {
-		if(RepeatChan > 0 && c1 == RepeatKey && c0 == (NoteOn + RepeatChan -1)) {
+		if(pressed && RepeatChan > 0 && c1 == RepeatKey && c0 == (NoteOn + RepeatChan -1)) {
 			Nplay = c2;
 			SynchroSignal = OFF;
 			ClearMessage();
@@ -735,12 +745,13 @@ INTERPRET:
 			return(OK);
 			}
 		else {
-		if(AgainChan > 0 && c1 == AgainKey && c0 == (NoteOn+AgainChan-1)) {
-			ShowMessage(TRUE,wMessage,"Play again!");
-			return(AGAIN);
+		if(pressed && AgainChan > 0 && c1 == AgainKey && c0 == (NoteOn+AgainChan-1)) {
+			// 2026-12-04 The callers ignored AGAIN: the item being made is played once more (TakePlayAgain(), MakeSound()) - fixed by Claude
+			PlayAgainRequested = TRUE;
+			return(OK);
 			}
 		else {
-		if(DeriveFurtherChan > 0 && c1 == DeriveFurtherKey && c0 == (NoteOn+
+		if(pressed && DeriveFurtherChan > 0 && c1 == DeriveFurtherKey && c0 == (NoteOn+
 				DeriveFurtherChan-1)) {
 			DeriveFurther = 1 - DeriveFurther;
 			if(DeriveFurther)
@@ -750,6 +761,8 @@ INTERPRET:
 			return(OK);
 			}
 		else {
+			// 2026-12-04 "IN On NOTE channel C do INSTRUCTION": the instruction is executed by the main thread (OnKeyExecute(), called by stop())
+			if(pressed && c == NoteOn) OnKeyReceived(c1,channel);
 			if(Jinscript > 0) {
 				if(CsoundRT) time_now = CsRTScriptTime(); // note 20 (real-time Csound)
 				else if(FirstNoteOn) {
@@ -790,12 +803,12 @@ INTERPRET:
 			}}}}}}}}}
 		if(ParamControlChan > 0) {
 			for(i=1; i < MAXPARAMCTRL; i++) {
-				if(ParamChan[i] != -1 && ParamKey[i] == c1
+				// 2026-12-04 A NoteOn of velocity 0 is the release of the key: it set the parameter to 0 - fixed by Claude
+				if(ParamChan[i] != -1 && ParamKey[i] == c1 && c2 > 0
 									&& c0 == (NoteOn + ParamChan[i] - 1)) {
 				// IN Param key "Kx" = velocity "note" channel "1..16"
-					my_sprintf(Message,"Setting K%d = %d (key %d channel %d)",i,c2,c1,ParamChan[i]);
-					Notify(Message,0);
-					strcpy(Message,"");
+					// 2026-12-04 Shown with "Trace MIDI interactions" only, without Notify(), which ran osascript for each value, and in a local buffer, since this is the MIDI thread - fixed by Claude
+					if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Setting K%d = %d (key %d channel %d)\n",i,c2,c1,ParamChan[i]);
 					ParamValue[i] = c2;
 					return(OK);
 					}
@@ -906,37 +919,27 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 			// Control parameter _Kx_ from #_0..127_ channel _1..16_
 				ParamControlChan = ParamChan[i];
 				ParamValue[i] = c2;
-				my_sprintf(Message,"Setting K%d = %d (controller %d channel %d)",i,c2,c1,ParamChan[i]);
-				Notify(Message,0);
-				strcpy(Message,"");
+				// 2026-12-04 Shown with "Trace MIDI interactions" only: Notify() ran osascript for each value of the controller (e.g. a pedal), in the MIDI thread - fixed by Claude
+				if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Setting K%d = %d (controller %d channel %d)\n",i,c2,c1,ParamChan[i]);
 				return OK;
 				}
 			}
 		}
 	if(SpeedChan > 0 && c0 == ControlChange+SpeedChan-1 && c1 == SpeedCtrl) {
-		while(TRUE) {
-		//	if(GetNextMIDIevent(p_e,FALSE,FALSE) != OK) break;
-			if(p_e->data2 > 127 || p_e->type == NULL_EVENT) break;
-			c11 = p_e->data2;
-			p_e->type = RAW_EVENT;
-		//	if(GetNextMIDIevent(p_e,FALSE,FALSE) != OK) break;
-			if(p_e->data2 > 127 || p_e->type == NULL_EVENT) break;
-			c1 = c11;
-			c2 = p_e->data2;
-			}
-		Newstatus = TRUE;
+		// "IN set tempo controller #n channel C range R": the first value received is the reference of the current tempo,
+		// then each change of 64 multiplies or divides the tempo by R (2 if R <= 1), see SetTempo().
+		// 2026-12-04 The former loop read the following values of the event itself and never ended - fixed by Claude
 		if(PedalOrigin == -1) {
-			PedalOrigin = c2;
+			PedalOrigin = PedalPosition = c2;
 			OldPclock = Pclock;
 			OldQclock = Qclock;
 			Nalpha = 100L;
 			}
 		else {
 			PedalPosition = c2;
-			if(c2 == PedalOrigin) return(OK);
 			SetTempo();
-	/*		ShowWindow(Window[wMetronom]);
-			BringToFront(Window[wMetronom]); */
+			Newstatus = TRUE;
+			if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Tempo set by controller #%d: %.3f beats/mn\n",c1,(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.);
 			}
 		r = OK;
 		}
@@ -946,6 +949,7 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 
 int ChangeStatus(int c0,int c1,int c2) {
 	long newP,newQ;
+	if(c2 == 0) return(OK); // 2026-12-04 Release of a key (NoteOn of velocity 0), see HandleInputEvent() - fixed by Claude
 	if(ResetWeightChan > 0 && c1 == ResetWeightKey
 			&& c0 == (NoteOn + ResetWeightChan - 1)) {
 		ResetWeights = 1 - ResetWeights;
@@ -964,9 +968,19 @@ int ChangeStatus(int c0,int c1,int c2) {
 		else {
 			if(SynchronizeStartChan > 0 && c1 == SynchronizeStartKey
 				&& c0 == (NoteOn + SynchronizeStartChan - 1)) {
-				SynchronizeStart = 1 - SynchronizeStart; if(!Improvize) 
-				my_sprintf(Message,"Synchronize start: %s",Reality[SynchronizeStart]);
-				ShowMessage(TRUE,wMessage,Message);
+				SynchronizeStart = 1 - SynchronizeStart;
+				if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Synchronize start: %s\n",SynchronizeStart ? "ON" : "OFF");
+				if(!SynchronizeStart && PlayChan > 0) {
+					// 2026-12-04 Turned off: the waits for the key of "IN Start play" already registered (SynchronizeStartWait()) are cancelled - fixed by Claude
+					int jj,released = FALSE;
+					for(jj = 1; jj <= Jinscript; jj++) {
+						if((*p_INscript)[jj].chan == PlayChan && (*p_INscript)[jj].key == PlayKey && (*p_INscript)[jj].scriptline == 97) {
+							(*p_INscript)[jj].chan = -1;
+							released = TRUE;
+							}
+						}
+					if(released) StopPlay = FALSE;
+					}
 				}
 			else {
 				if(c1 == SetTimeKey && SetTimeChan > 0
