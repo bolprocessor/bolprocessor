@@ -86,38 +86,40 @@ int Locate(int nseq,unsigned long** p_imaxseq,long imax,long kmax,Milliseconds *
 	n = 0;
 
 	// All these below should be replaced with single records !!!
+	// 2026-12-04 Cleared: (*p_choice1)[i] was read for columns where it had not been set (e.g. Locate(), sol2 == 4). On MacOS this memory
+	// happened to be zero; with glibc (Linux) it was not, and time-setting failed ("=> Error Next_choice()", "Error2 choice1[...]") - fixed by Claude
 
-	if((p_BreakTempoPrev = (char**) GiveSpace((Size)imaxseq2 * sizeof(char))) == NULL)
+	if((p_BreakTempoPrev = (char**) GiveZeroedSpace((Size)imaxseq2 * sizeof(char))) == NULL)
 		return(ABORT);
-	if((p_choice1 = (char**) GiveSpace((Size)imaxseq2 * sizeof(char))) == NULL)
+	if((p_choice1 = (char**) GiveZeroedSpace((Size)imaxseq2 * sizeof(char))) == NULL)
 		return(ABORT);
-	if((p_tp1 = (Milliseconds**) GiveSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
+	if((p_tp1 = (Milliseconds**) GiveZeroedSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_tp2 = (Milliseconds**) GiveSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
+	if((p_tp2 = (Milliseconds**) GiveZeroedSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_ts1 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_ts1 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_ts2 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_ts2 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_delta = (Milliseconds**) GiveSpace((Size)MaxObjects * sizeof(Milliseconds))) == NULL)
+	if((p_delta = (Milliseconds**) GiveZeroedSpace((Size)MaxObjects * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_delta1 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_delta1 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_delta2 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_delta2 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_Ts = (Milliseconds**) GiveSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
+	if((p_Ts = (Milliseconds**) GiveZeroedSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_tscover = (Milliseconds**) GiveSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
+	if((p_tscover = (Milliseconds**) GiveZeroedSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_tsgap = (Milliseconds**) GiveSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
+	if((p_tsgap = (Milliseconds**) GiveZeroedSpace((Size)imaxseq2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_ddelta0 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_ddelta0 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_ddelta1 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_ddelta1 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_ddelta2 = (Milliseconds**) GiveSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
+	if((p_ddelta2 = (Milliseconds**) GiveZeroedSpace((Size)imax2 * sizeof(Milliseconds))) == NULL)
 		return(ABORT);
-	if((p_sol_set1 = (solset**) GiveSpace((Size)imaxseq2 * sizeof(solset)))
+	if((p_sol_set1 = (solset**) GiveZeroedSpace((Size)imaxseq2 * sizeof(solset)))
 		== NULL) return(ABORT);
 	
 	redo = FALSE; nsol = 0; stack_depth = 0; s = s0 = NULL;

@@ -214,8 +214,17 @@ int Zouleb(tokenbyte ***pp_a,unsigned long *p_pos_init,int level,int retro,int r
 				case 23:	// _randomize
 					origin = i; end = i + 2L;
 					if(TraceZouleb) BPPrintMessage(0,odInfo,"@ Randomizing: _randomize\n");
-					seed = RANDOMIZE;
-					Seed = 0;
+					// 2026-12-04 With a seed forced by '--seed', a new seed is taken from the random sequence itself (as '_randomize' does on top of a subgrammar), so that the result changes but is repeatable; it was taken from the clock, and item #13 of '-da.trySerialTools' changed at every run - fixed by Claude
+					if(gOptions.seedProvided && gOptions.seed > 0) {
+						currentseed = (unsigned int) (bp3_rand() % 32768);
+						if(currentseed == 0) currentseed = 1;
+						bp3_srand(currentseed);
+						Seed = currentseed;
+						}
+					else {
+						seed = RANDOMIZE;
+						Seed = 0;
+						}
 					if((result = StoreChunk(&p_chunk,&ichunk,&ichunkmax,origin,end)) != OK) goto EXITZOULEB;
 					break;
 				case 24:	// _ordseq

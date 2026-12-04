@@ -68,6 +68,13 @@ static volatile int OnKeyQueueIn = 0, OnKeyQueueOut = 0;
 static int SaidNoKeyTag[MAXWAIT+1];
 static int SaidNoStartKey = FALSE;
 
+static int StartsWithNoCase(const char* line,const char* word) {
+	// TRUE if 'line' starts with 'word', case ignored (strncasecmp() is not available with every compiler, e.g. on Windows)
+	for(; *word != '\0'; line++, word++)
+		if(tolower((unsigned char) *line) != tolower((unsigned char) *word)) return FALSE;
+	return TRUE;
+	}
+
 // All tasks controlled by MIDI keys or controllers are free: "Chan" = -1 (the handlers check Chan > 0, and the
 // instructions of an interaction file check Chan != -1 to tell that a task is already assigned)
 int ResetInteraction(void) {
@@ -156,7 +163,7 @@ int ApplyInteraction(void) {
 		while(i >= 0 && MySpace((*p_line)[i])) (*p_line)[i--] = '\0';
 		if((*p_line)[0] == '\0') continue;
 		// Header of the file ("BP2 script") and names of other files
-		if(strncasecmp(*p_line,"BP2 script",10) == 0 || strncasecmp(*p_line,"BP3 script",10) == 0) continue;
+		if(StartsWithNoCase(*p_line,"BP2 script") || StartsWithNoCase(*p_line,"BP3 script")) continue;
 		if((*p_line)[0] == '-' || (*p_line)[0] == '+') continue;
 		InteractionIgnored = FALSE;
 		posdir = -1L; changed = keep = 0;

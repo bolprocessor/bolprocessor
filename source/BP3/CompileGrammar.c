@@ -1157,7 +1157,7 @@ int GetBols(char **p_line,int justcount,int operatorthere) {
 			else (*((*p_NoteImage)[Jhomo-1]))[k1-16384] = k2;
 			}
 		k1 = k2;
-		while(MySpace((*p_line)[j]) && j < l) j++;
+		while(j < l && MySpace((*p_line)[j])) j++; // 2026-12-04 j is checked first: the character after the end was read (found by valgrind on Linux) - fixed by Claude
 		if(j > l) goto QUIT;
 		if(operatorthere) {
 			p = &((*p_line)[j]); q = &Arrowstring[0];

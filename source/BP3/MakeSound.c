@@ -230,7 +230,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 				== NULL) return(ABORT);
 		if((p_t2cont[ch] = (Milliseconds**) GiveSpace((Size)(maxparam)*sizeof(Milliseconds)))
 				== NULL) return(ABORT);
-		if((p_active[ch] = (char**) GiveSpace((Size)(maxparam)*sizeof(char)))
+		// 2026-12-04 Cleared, so that SendInitialControls() never reads values left by the memory allocator before the loop on objects sets them (precaution, see "stream" below) - fixed by Claude
+		if((p_active[ch] = (char**) GiveZeroedSpace((Size)(maxparam)*sizeof(char)))
 				== NULL) return(ABORT);
 		}
 
@@ -247,6 +248,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 		(*p_control)[nseq].number = maxparam;
 		if((stream=(ParameterStream**)GiveSpace(maxparam*sizeof(ParameterStream))) == NULL)
 			return(ABORT);
+		// 2026-12-04 No channel until the stream starts (it is set below with the values of the instance): SendInitialControls() read it before (found by valgrind on Linux) - fixed by Claude
+		for(index = 0; index < maxparam; index++) (*stream)[index].channel = -1;
 		(*p_control)[nseq].param = stream;
 		}
 
@@ -1600,15 +1603,15 @@ int SendInitialControls(int kinstance,int j,int chan,int nseq,int maxconc,Contin
 			return(ABORT); // Fixed by BB 2021-02-25
 			}
 		ch = (*stream)[IVOLUME].channel;
-		if(chan == ch && (*(p_active[ch]))[IVOLUME]) okvolume = FALSE;
+		if(ch >= 0 && ch < MAXCHAN && chan == ch && (*(p_active[ch]))[IVOLUME]) okvolume = FALSE;
 		ch = (*stream)[IPANORAMIC].channel;
-		if(chan == ch && (*(p_active[ch]))[IPANORAMIC]) okpanoramic = FALSE;
+		if(ch >= 0 && ch < MAXCHAN && chan == ch && (*(p_active[ch]))[IPANORAMIC]) okpanoramic = FALSE;
 		ch = (*stream)[IPITCHBEND].channel;
-		if(chan == ch && (*(p_active[ch]))[IPITCHBEND]) okpitchbend = FALSE;
+		if(ch >= 0 && ch < MAXCHAN && chan == ch && (*(p_active[ch]))[IPITCHBEND]) okpitchbend = FALSE;
 		ch = (*stream)[IPRESSURE].channel;
-		if(chan == ch && (*(p_active[ch]))[IPRESSURE]) okpressure = FALSE;
+		if(ch >= 0 && ch < MAXCHAN && chan == ch && (*(p_active[ch]))[IPRESSURE]) okpressure = FALSE;
 		ch = (*stream)[IMODULATION].channel;
-		if(chan == ch && (*(p_active[ch]))[IMODULATION]) okmodulation = FALSE;
+		if(ch >= 0 && ch < MAXCHAN && chan == ch && (*(p_active[ch]))[IMODULATION]) okmodulation = FALSE;
 		}
 	// 2026-12-03: a silence sends only the values written right before it (e.g. "- _volume(100) -"), which is how a line
 	// of silences sets controls at given dates, and the values its channel has not received yet (so that a MIDI file starting
@@ -2152,6 +2155,9 @@ int SendControl(ContinuousControl **p_control,Milliseconds t0,int chan,int ipara
 		BPPrintMessage(0,odError,"=> Err. SendControl(). value == Infpos\n");
 		return(ABORT);
 		}
+	// 2026-12-04 A value within 1e-6 of an integer is that integer: it is truncated below, and 100 + 0.68 * (0 - 100) gave 31.999999999999996
+	// (sent as 31) on MacOS, whose compiler fuses multiplication and addition, but 32 on Linux and Windows (vina3.mid differed) - fixed by Claude
+	if(fabs(value - floor(value + 0.5)) < 1e-6) value = floor(value + 0.5);
 	if(value < 0. && value > -0.1) value = 0.;
 	if(value > 16383. && value < 16384.) value = 16383.;
 

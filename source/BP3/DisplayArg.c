@@ -1506,7 +1506,8 @@ PRINTPROLONGATIONS:
 						my_sprintf(line2,"???");
 						}
 					else MystrcpyHandleToString(MAXLIN,0,line2,(*p_StringConstant)[j]);
-					my_sprintf(line,"%s%s,%d",line,line2,(int)(*p_NumberConstant)[(p - j) / MAXSTRINGCONSTANTS]);
+					// 2026-12-04 "line" was also the first argument, which is undefined behaviour: with glibc (Linux) "_scale(" was lost in the output text ("Cmaj,0)") - fixed by Claude
+					snprintf(line + strlen(line),MAXLIN - strlen(line),"%s,%d",line2,(int)(*p_NumberConstant)[(p - j) / MAXSTRINGCONSTANTS]);
 					}
 				else if((r=Display('\0',nhomo,levpar,homoname,depth,p_maxib,pp_a,&i,istemplate,(tokenbyte)0,
 						(tokenbyte)0,nocode,pp_b,p_ib,f,th,line,NULL,-1)) != OK) {

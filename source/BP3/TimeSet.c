@@ -191,7 +191,7 @@ int SetTimeObjects(int bigitem,unsigned long **p_imaxseq,unsigned long maxseq,in
 	Milliseconds tmax,t,**p_DELTA,t1,t2,**p_time1,**p_time2,**p_maxcoverbeg,**p_maxcoverend,
 		**p_maxgapbeg,**p_maxgapend,**p_maxtruncbeg,**p_maxtruncend,
 		olddelta,max_end_time;
-	unsigned long tstart,handle_size;
+	unsigned long tstart,handle_size,size;
 	char **p_coverok,**p_discontinuityok,name[MAXLIN];
 	const char *what;
 	long iconflict;
@@ -205,10 +205,12 @@ int SetTimeObjects(int bigitem,unsigned long **p_imaxseq,unsigned long maxseq,in
 	if(trace_timeset)
 		BPPrintMessage(0,odInfo,"\nhandle_size for Seq[nseq] and DELTA = %ld\n",(long)handle_size);
 
+	// 2026-12-04 Each line is made long enough for its own columns, up to its end (imaxseq) plus 50, not to handle_size: lines of the phase
+	// diagram are only as long as needed (see MakeNewLineInPhaseTable()), and nothing reads a line beyond its end - fixed by Claude
 	for(nseq=0; nseq <= (*p_nmax); nseq++) {
-		ptr = (*p_Seq)[nseq];
-		if(MySetHandleSize((Handle*)&ptr,(Size)handle_size * sizeof(long)) != OK) return(ABORT); 
-		(*p_Seq)[nseq] = ptr;
+		size = (*p_imaxseq)[nseq] + 50L;
+		if(size > handle_size) size = handle_size;
+		if(PhaseLineMinSize(p_Seq,nseq,(unsigned long) size) != OK) return(ABORT);
 		}
 
 	// Calculate time structure
@@ -546,7 +548,7 @@ TRY:
 			result = MISSED;
 			// 2026-11-14 First release a constraint of the object on which Locate() failed: overlapping if it overlapped the preceding object(s), continuity if there was a gap, then both. Only if this does not help, release the constraints of the whole sequence, as was done before - by Claude
 			if(linerelease == 0 && iconflict >= 0 && iconflict < (long) handle_size
-					&& (k = (*((*p_Seq)[nseq]))[iconflict]) > 0) {
+					&& (k = PhaseCell(p_Seq,nseq,(unsigned long) iconflict)) > 0) {
 				what = NULL;
 				if(shiftconflict > ZERO && !(*p_coverok)[iconflict]) {
 					(*p_coverok)[iconflict] = TRUE;

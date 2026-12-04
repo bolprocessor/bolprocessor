@@ -1926,7 +1926,7 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 
 	imax = ZERO;
 	for(nseq=nseqmem=0; nseq <= (*p_nmax); nseq++) {
-		k = (*((*p_Seq)[nseq]))[(*p_maxcol)[nseq]];
+		k = PhaseCell(p_Seq,nseq,(*p_maxcol)[nseq]);
 		j = (*p_Instance)[k].object;
 		if(trace_diagram) BPPrintMessage(1,odInfo,"@@ nseq = %ld maxcol[nseq] = %ld, k = %d, j = %d\n",nseq,(*p_maxcol)[nseq],k,j);
 		if(j > 0 || (j == 0 && k == 0))
@@ -1946,7 +1946,7 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 		}
 
 	LOOKATEND:
-	k = (*((*p_Seq)[nseqmem]))[imax];
+	k = PhaseCell(p_Seq,nseqmem,imax);
 	if(k < 0 || k > kobj) {
 		BPPrintMessage(1,odError,"=> Err. FillPhaseDiagram(). k < 0 || k > kobj");
 		k = 0;
@@ -2038,7 +2038,7 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 			nseq = nseqmem;
 			}
 		// BPPrintMessage(1,odInfo,"@@ nseq = %d, ip = %ld, (*p_maxseq) = %ld\n",nseq,(long) ip,(long)(*p_maxseq));
-		k = (*((*p_Seq)[nseq]))[ip];
+		k = PhaseCell(p_Seq,nseq,ip);
 		if(k > 1) (*p_maxcol)[nseq]++;
 		(*p_imaxseq)[nseq] = ip = (*p_maxcol)[nseq];
 		if(ip > (*p_maxseq)) (*p_maxseq) = ip;
@@ -2049,12 +2049,12 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 		rest = FALSE;
 	//	for(iseq=1L; iseq <= (*p_imaxseq)[nseq]; iseq++) { Fixed by BB 2021-03-20
 		for(iseq=ZERO; iseq <= (*p_imaxseq)[nseq]; iseq++) {
-			k = (*((*p_Seq)[nseq]))[iseq];
+			k = PhaseCell(p_Seq,nseq,iseq);
 			if(k == 0) continue;
 			if(k == 1) {
 				if(rest == FALSE && nseq < Minconc) rest = TRUE;
 				else {	// Replace trailing silences with empty objects
-					if(iseq > 1L) (*((*p_Seq)[nseq]))[iseq] = 0;
+					if(iseq > 1L && PhaseCellSet(p_Seq,nseq,iseq,0) != OK) goto ENDDIAGRAM;
 					}
 				}
 			else rest = FALSE;
@@ -2169,7 +2169,7 @@ int Plot(char where,int *p_nseqplot,unsigned long *p_iplot,char *p_overstrike,in
 	(*p_overstrike) = FALSE;
 	switch(where) {
 		case INTIME: // Normal mode
-			oldk = (*((*p_seq)[*p_nseq]))[iplot];
+			oldk = PhaseCell(p_seq,*p_nseq,iplot);
 			if(!force && oldk > 1) {
 				// This may happen due to roundings after arithmetic overflows
 			//	BPPrintMessage(1,odInfo,"Plot(2) PLOTOUTSIDE nseq = %d, iplot = %ld, oldk = %d, newk = %d\n",*p_nseq,(long)iplot, oldk, newk);
@@ -2181,7 +2181,7 @@ int Plot(char where,int *p_nseqplot,unsigned long *p_iplot,char *p_overstrike,in
 				(*p_Instance)[oldk].object = 0;
 				}
 			if(trace_toofast && oldk >= 0) BPPrintMessage(1,odInfo,"Plot() INTIME nseq = %d, iplot = %ld, oldk = %d, newk = %d\n",(*p_nseq),(long)iplot,oldk,newk);
-			(*((*p_seq)[*p_nseq]))[iplot] = newk;
+			if(PhaseCellSet(p_seq,*p_nseq,iplot,newk) != OK) return(ABORT);
 			(*p_nseqplot) = (*p_nseq); // 2025-01-14
 			if(newk >= 1) {
 				if(newk >= MaxObjects) {
@@ -2221,8 +2221,8 @@ int Plot(char where,int *p_nseqplot,unsigned long *p_iplot,char *p_overstrike,in
 					goto NEWCOLUMN;
 					}
 				}
-			oldk = (*((*p_seq)[*p_nseqplot]))[*p_iplot];
-			(*((*p_seq)[*p_nseqplot]))[*p_iplot] = newk;
+			oldk = PhaseCell(p_seq,*p_nseqplot,*p_iplot);
+			if(PhaseCellSet(p_seq,*p_nseqplot,*p_iplot,newk) != OK) return(ABORT);
 			if(newk >= 1) (*p_Instance)[newk].nseq = (*p_nseqplot); // 2025-01-15
 			if((*p_iplot) > (*p_maxcol)[*p_nseqplot]) {
 				if(trace_toofast) BPPrintMessage(1,odInfo,"@ iplot = %ld\n",(*p_iplot));
@@ -2249,9 +2249,9 @@ int Plot(char where,int *p_nseqplot,unsigned long *p_iplot,char *p_overstrike,in
 						goto NEWCOLUMN;
 						}
 					}
-				oldk = (*((*p_seq)[nseq]))[iplot];
+				oldk = PhaseCell(p_seq,nseq,iplot);
 				if(oldk > 1 || oldk == -1) continue;
-				(*((*p_seq)[nseq]))[iplot] = newk;
+				if(PhaseCellSet(p_seq,nseq,iplot,newk) != OK) return(ABORT);
 				(*p_nseq) = nseq;
 				if(newk >= 1) (*p_Instance)[newk].nseq = nseq; // 2025-01-15
 				if(iplot > (*p_maxcol)[nseq]) (*p_maxcol)[nseq] = iplot;
@@ -2266,7 +2266,7 @@ int Plot(char where,int *p_nseqplot,unsigned long *p_iplot,char *p_overstrike,in
 				return(OK);
 				}
 			nseq = Minconc;
-			oldk = (*((*p_seq)[nseq]))[iplot];
+			oldk = PhaseCell(p_seq,nseq,iplot);
 			if(oldk > 1) {
 				force = TRUE;
 				if((*p_ObjectSpecs)[newk] == NULL && ObjScriptLine(newk) == NULL) {
@@ -2277,7 +2277,7 @@ int Plot(char where,int *p_nseqplot,unsigned long *p_iplot,char *p_overstrike,in
 					}
 				else goto PLOTOUTSIDE;
 				}
-			(*((*p_seq)[nseq]))[iplot] = newk;
+			if(PhaseCellSet(p_seq,nseq,iplot,newk) != OK) return(ABORT);
 			if(newk >= 1) (*p_Instance)[newk].nseq = nseq; // 2025-01-15
 			if(iplot > (*p_maxcol)[nseq]) (*p_maxcol)[nseq] = iplot;
 			break;
@@ -2556,21 +2556,68 @@ int IncrementParameter(int i,ContParameters **p_contparameters,int level,double 
 	}
 
 
+long PhaseCell(long ****p_seq,int nseq,unsigned long col) {
+	// 2026-12-04 Value of column 'col' of line 'nseq' of the phase diagram: 1 (as in a new line) beyond the columns allocated - by Claude
+	long **line;
+	line = (*p_seq)[nseq];
+	if(line == NULL || col >= (unsigned long)(MyGetHandleSize((Handle) line) / sizeof(long))) return(1L);
+	return((*line)[col]);
+	}
+
+int PhaseCellSet(long ****p_seq,int nseq,unsigned long col,long value) {
+	// 2026-12-04 Set column 'col' of line 'nseq' of the phase diagram, making the line longer if needed: new columns get 1 - by Claude
+	long **line;
+	unsigned long size,newsize,i;
+	line = (*p_seq)[nseq];
+	if(line == NULL) {
+		BPPrintMessage(0,odError,"=> Err. PhaseCellSet(). Line %d of the phase diagram does not exist\n",nseq);
+		return(ABORT);
+		}
+	size = (unsigned long)(MyGetHandleSize((Handle) line) / sizeof(long));
+	if(col >= size) {
+		newsize = 2 * size;
+		if(newsize < col + 1) newsize = col + 1;
+		if(MySetHandleSize((Handle*) &line,(Size) newsize * sizeof(long)) != OK) return(ABORT);
+		for(i = size; i < newsize; i++) (*line)[i] = 1L;
+		(*p_seq)[nseq] = line;
+		}
+	(*line)[col] = value;
+	return(OK);
+	}
+
+int PhaseLineMinSize(long ****p_seq,int nseq,unsigned long newsize) {
+	// 2026-12-04 Make line 'nseq' of the phase diagram at least 'newsize' columns long, new columns getting 1 - by Claude
+	long **line;
+	unsigned long size,i;
+	line = (*p_seq)[nseq];
+	if(line == NULL) return(OK);
+	size = (unsigned long)(MyGetHandleSize((Handle) line) / sizeof(long));
+	if(size >= newsize) return(OK);
+	if(MySetHandleSize((Handle*) &line,(Size) newsize * sizeof(long)) != OK) return(ABORT);
+	for(i = size; i < newsize; i++) (*line)[i] = 1L;
+	(*p_seq)[nseq] = line;
+	return(OK);
+	}
+
 int MakeNewLineInPhaseTable(int nseq,int *p_nmax,double **p_im,double maxseq,
 	unsigned long **p_maxcol) {
 	long **ptr;
-	unsigned long iseq,iplot;
-	char overstrike;
-	int nseqplot;
-
-	overstrike = FALSE; // Fixed by BB 2021-01-31
+	unsigned long iseq;
+	Size size;
 	if(nseq >= Maxconc) {
 		BPPrintMessage(0,odError,"=> Error MakeNewLineInPhaseTable() nseq >= Maxconc\n");
 		BPPrintMessage(1,odInfo,"nseq = %ld, nmax = %d, maxseq = %.0f, Maxconc = %ld\n",(long)nseq,*p_nmax,maxseq,(long)Maxconc);
 	//	TellSkipped();
 		return(ABORT);
 		}
-	ptr = (long**) GiveSpace((Size)(maxseq+1.) * sizeof(long));
+	// 2026-12-04 A line is no longer allocated for all the columns of the item (maxseq + 1): it starts with PHASELINESTART columns
+	// and grows when a column beyond its size is written (PhaseCellSet()); columns not allocated read as 1 (PhaseCell()), the value
+	// that every column of a new line was given. Lines were allocated for all Maxconc lines, which counts one line per '{', so an
+	// imported MusicXML score of 625809 columns took 3124 lines of 5 MB (15.6 GB) although it used 80 of them - fixed by Claude
+	size = (Size)(maxseq + 1.);
+	if(size > PHASELINESTART) size = PHASELINESTART;
+	if(size < 1) size = 1;
+	ptr = (long**) GiveSpace(size * sizeof(long));
 	if(((*p_Seq)[nseq]=ptr) == NULL) {
 		BPPrintMessage(0,odError,"=> Memory size error MakeNewLineInPhaseTable()\n");
 		return(ABORT);
@@ -2581,10 +2628,10 @@ int MakeNewLineInPhaseTable(int nseq,int *p_nmax,double **p_im,double maxseq,
 
 	if((*p_nmax) < nseq) (*p_nmax) = nseq;
 
-	(*((*p_Seq)[nseq]))[0] = 0;
 	// BPPrintMessage(0,odError,"MakeNewLineInPhaseTable nseq = %ld, nmax = %ld (*p_im)[nseq] = %.0f (*p_maxcol)[nseq] = %ld\n",(long)nseq,(long)(*p_nmax),(double)(*p_im)[nseq],(long)(*p_maxcol)[nseq]);
-	for(iseq=ZERO; iseq <= maxseq; iseq++)
-		Plot(INTIME,&nseqplot,&iplot,&overstrike,TRUE,p_nmax,p_maxcol,p_im,p_Seq,&nseq,maxseq,iseq,1);
+	// Formerly Plot(INTIME,...,1) for each column: the same values, and the same side effect on (*p_Instance)[1].nseq
+	for(iseq = ZERO; iseq < (unsigned long) size; iseq++) (*ptr)[iseq] = 1;
+	(*p_Instance)[1].nseq = nseq;
 	return(OK);
 	}
 
@@ -2750,7 +2797,7 @@ int ShowPhaseDiagram(int nmax,unsigned long* imaxseq) {
 	for(nseq=0; nseq <= nmax; nseq++) {
 		BPPrintMessage(1,odInfo,"[%d] ",nseq);
 		for(iseq = ZERO; iseq <= imaxseq[nseq]; iseq++) {
-			k = (*((*p_Seq)[nseq]))[iseq];
+			k = PhaseCell(p_Seq,nseq,iseq);
 			if(k == 0) BPPrintMessage(1,odInfo,"_");
 			else if(k == 1) BPPrintMessage(1,odInfo,"-");
 			else if(k == -1) BPPrintMessage(1,odInfo,"|");

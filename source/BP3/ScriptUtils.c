@@ -2083,7 +2083,8 @@ int GetScriptArguments(int k,char** p_args,int istart) {
 				goto QUIT;
 				}
 			(*(ScriptLine.intarg))[j] = n;
-			while(!MySpace((*p_args)[i])) i++;
+			// 2026-12-04 Stop at the end of the line: MySpace('\0') is FALSE, so an argument ending the line (e.g. "IN On C4 channel 15 do Beep" of an interaction file) was scanned beyond it (found by AddressSanitizer on Linux) - fixed by Claude
+			while((*p_args)[i] != '\0' && !MySpace((*p_args)[i])) i++;
 			while(MySpace((*p_args)[i])) i++;
 			if(isdigit((*p_args)[i])) while(isdigit((*p_args)[i])) i++;
 			else i--;
@@ -2206,7 +2207,8 @@ BADCREATOR:
 				r = n; goto QUIT;
 				}
 			(*(ScriptLine.intarg))[j] = n;
-			while(!MySpace((*p_args)[i])) i++;
+			// 2026-12-04 Stop at the end of the line: MySpace('\0') is FALSE, so an argument ending the line (e.g. "IN On C4 channel 15 do Beep" of an interaction file) was scanned beyond it (found by AddressSanitizer on Linux) - fixed by Claude
+			while((*p_args)[i] != '\0' && !MySpace((*p_args)[i])) i++;
 			while(MySpace((*p_args)[i])) i++;
 			continue;
 			}

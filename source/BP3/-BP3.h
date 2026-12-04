@@ -243,6 +243,7 @@ enum {
 #define MAXBUTT 32		// number of buttons created in dialogs
 #define MAXMESSAGE 70	// number of messages remembered
 #define MAXLIN 400		// length of input line in any file
+#define PHASELINESTART 1024	// 2026-12-04 initial number of columns of a line of the phase diagram, which grows when needed (PhaseCellSet())
 #define MAXSCORELENGTH 5000 // length of Csound score
 #define MAXWEIGHT 32767	// weight of rule in grammar
 #define MAXPORTS 32		// number of input/output MIDI ports
