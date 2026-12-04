@@ -143,6 +143,8 @@ static int CsRTNumberInstruments = 0;
 static int CsRTSaidError = 0;
 static UInt64 SCRTClockToNTP = 0;	// real-time SuperCollider: NTP time (32.32 fixed point) minus getClockTime() in the same unit
 static long OSCNoteId = 0;			// real-time OSC: number of the last note
+static long* OSCMuted = NULL;		// 2026-12-04 real-time OSC: ids of the notes not sent because of "IN Mute ON", whose /bp/env and /bp/off are not sent either - by Claude
+static long OSCMutedSize = 0L, OSCMutedMax = 0L;
 typedef struct {			// 2026-11-21 real-time SuperCollider: a function table of the score (GEN 7 or 5), sent as envelopes
 	int number;			// table number, e.g. 101 for "f101"
 	int points;			// number of values
@@ -184,6 +186,9 @@ static void OSCCsoundPush(double time,const char* head,const char* rest);
 static int OSCCsoundSendDue(UInt64 now,double barrier,double until);
 static void CsRTStopCsound(struct sockaddr_in* p_address,int port);
 static void CsRTStopAll(void);
+static long OSCEventId(CsRTEvent* p_e);
+static int OSCMutedId(long id,int forget);
+static void OSCMuteOn(void);
 static UInt64 CsRTDateToClock(double date);
 static void CsRTLine(char* line);
 static int CsRTPush(CsRTEvent** p_list,long* p_size,long* p_max,CsRTEvent* p_e,int sorted);
@@ -296,6 +301,7 @@ START:
 		BPPrintMessage(0,odInfo,"Real-time OSC: also sending the score lines of %s%s to Csound on UDP port %d of this computer\n",
 			(OSCCsoundInstruments == NULL) ? "all instruments" : "instruments ",(OSCCsoundInstruments == NULL) ? "" : OSCCsoundInstruments,OSCCsoundPort);
 	OSCNoteId = 0;
+	OSCMutedSize = 0L;
 	return OK;
 	}
 
@@ -639,6 +645,11 @@ static int OSCCsoundSendDue(UInt64 now,double barrier,double until) {
 		if(barrier >= 0. && e.time >= barrier - 0.0005) break; // note 20
 		delay = ((double) CsRTDateToClock(e.time - OSCCsoundAdvance / 1000.) - (double) now) / 1000000.;
 		if(delay > CSRT_LOOKAHEAD) break;
+		if(Mute && CsRTDump == NULL && e.head[0] == 'i') { // 2026-12-04 "IN Mute ON": the sounds of the movements are not played either - fixed by Claude
+			sent++;
+			CsRTFreeEvent(&e);
+			continue;
+			}
 		if(delay < 0.) delay = 0.;
 		length = strlen(e.head) + strlen(e.rest) + 32;
 		message = (char*) malloc(length);
@@ -661,6 +672,83 @@ static int OSCCsoundSendDue(UInt64 now,double barrier,double until) {
 	}
 
 
+// 2026-12-04 "IN Mute ON" in real-time OSC - by Claude
+static long OSCEventId(CsRTEvent* p_e) {
+	// The note id, first argument of the messages /bp/note, /bp/off and /bp/env (int32 after the address and the type tags), or -1
+	int i;
+	if(p_e->osc == NULL || p_e->osclength < 8) return -1L;
+	for(i = 0; i < p_e->osclength && p_e->osc[i] != '\0'; i++);
+	i = (i + 4) & ~3;
+	if(i >= p_e->osclength || p_e->osc[i] != ',' || p_e->osc[i+1] != 'i') return -1L;
+	for(; i < p_e->osclength && p_e->osc[i] != '\0'; i++);
+	i = (i + 4) & ~3;
+	if(i + 4 > p_e->osclength) return -1L;
+	return (long) (((uint32_t) p_e->osc[i] << 24) | ((uint32_t) p_e->osc[i+1] << 16) | ((uint32_t) p_e->osc[i+2] << 8) | (uint32_t) p_e->osc[i+3]);
+	}
+
+static int OSCMutedId(long id,int forget) {
+	// forget = -1: remember 'id' (a /bp/note not sent) and return TRUE
+	// otherwise: return TRUE if 'id' was remembered, and forget it if 'forget' (its /bp/off)
+	long i;
+	long* p;
+	if(forget == -1) {
+		if(id < 0L) return TRUE;
+		if(OSCMutedSize >= OSCMutedMax) {
+			p = (long*) realloc(OSCMuted,(size_t)(OSCMutedMax + 64L) * sizeof(long));
+			if(p == NULL) return TRUE;
+			OSCMuted = p;
+			OSCMutedMax += 64L;
+			}
+		OSCMuted[OSCMutedSize++] = id;
+		return TRUE;
+		}
+	if(id < 0L) return FALSE;
+	for(i = 0; i < OSCMutedSize; i++) {
+		if(OSCMuted[i] != id) continue;
+		if(forget) OSCMuted[i] = OSCMuted[--OSCMutedSize];
+		return TRUE;
+		}
+	return FALSE;
+	}
+
+static void OSCMuteOn(void) {
+	// The notes already sent get their /bp/off at once: those whose /bp/note is no longer in the queue.
+	// The queue is read first, then changed, since CsRTFreeEvent() frees the strings compared.
+	long i, j, k, id, n;
+	char* sounding;
+	OSCBuffer b;
+	if(CsRTQueueSize > 0L && (sounding = (char*) calloc((size_t) CsRTQueueSize,1)) != NULL) {
+		for(i = n = 0; i < CsRTQueueSize; i++) {
+			if(strcmp(CsRTQueue[i].head,"off") != 0 || (id = OSCEventId(&CsRTQueue[i])) < 0L || OSCMutedId(id,FALSE)) continue;
+			sounding[i] = TRUE;
+			for(k = 0; k < CsRTQueueSize; k++)
+				if(CsRTQueue[k].head[0] == 'i' && OSCEventId(&CsRTQueue[k]) == id) { // Its /bp/note
+					sounding[i] = FALSE;
+					break;
+					}
+			if(sounding[i]) n++;
+			}
+		if(n > 0L) {
+			for(i = j = 0; i < CsRTQueueSize; i++) {
+				if(sounding[i]) {
+					b.data = CsRTQueue[i].osc;
+					b.length = b.max = CsRTQueue[i].osclength;
+					b.ok = TRUE;
+					SCRTSend(&b);
+					if(CsoundTrace) BPPrintMessage(0,odInfo,"OSC <- /bp/off (IN Mute ON)\n");
+					CsRTFreeEvent(&CsRTQueue[i]);
+					}
+				else CsRTQueue[j++] = CsRTQueue[i];
+				}
+			CsRTQueueSize = j;
+			}
+		free(sounding);
+		}
+	if(OSCCsoundOn()) CsRTStopCsound(&OSCCsoundAddress,OSCCsoundPort); // Option "--osc-csound"
+	return;
+	}
+
+
 static UInt64 CsRTDateToClock(double date) {
 	// Clock time (microseconds) of a date (seconds) relative to CsRTOrigin, which may be negative
 	if(date >= 0.) return CsRTOrigin + (UInt64)(date * 1000000.);
@@ -678,6 +766,7 @@ static int CsRTSendDue(void) {
 	char* message;
 	size_t length;
 	CsRTEvent e;
+	int drop;
 
 	now = getClockTime();
 	// Forget lines that have started
@@ -689,8 +778,9 @@ static int CsRTSendDue(void) {
 	if(MuteNotesOff) {
 		// 2026-12-04 Key of "IN Mute ON" received (HandleInputEvent()): the notes sounding, or sent and not yet started, are turned off as with the PAUSE button (Csound: turnoff3/turnoff2; SuperCollider: /clearSched and gate 0). In real-time OSC the /bp/off messages are still sent, so nothing is needed - fixed by Claude
 		MuteNotesOff = FALSE;
-		if(CsRTDump == NULL && !OSCRT) {
-			CsRTStopAll();
+		if(CsRTDump == NULL) {
+			if(OSCRT) OSCMuteOn(); // Sends the /bp/off messages of the notes sounding, and turns off the sounds of "--osc-csound"
+			else CsRTStopAll();
 			for(i = 0; i < CsRTSentSize; i++) CsRTFreeEvent(&CsRTSent[i]); // Turned off: nothing to send again after a pause
 			CsRTSentSize = 0;
 			}
@@ -713,8 +803,13 @@ static int CsRTSendDue(void) {
 		if(delay > (OSCRT ? 0. : CSRT_LOOKAHEAD)) break; // Real-time OSC: at the date of the event
 		// note 10
 		if(OSCRT && delay < 0. && delay > -0.05) delay = 0.; // A few milliseconds late since the loop checks the queue every 2 ms
-		if(Mute && CsRTDump == NULL && (e.head[0] == 'i' || (OSCRT && strcmp(e.head,"off") != 0))) {
-			// 2026-12-04 "IN Mute ON": notes are not sent until "IN Mute OFF" (OSC: /bp/off messages are) - fixed by Claude
+		if(CsRTDump != NULL) drop = FALSE;
+		else if(!OSCRT) drop = (Mute && e.head[0] == 'i');
+		else if(e.head[0] == 'i') drop = (Mute && OSCMutedId(OSCEventId(&e),-1)); // /bp/note
+		else drop = OSCMutedId(OSCEventId(&e),(strcmp(e.head,"off") == 0)); // /bp/env or /bp/off
+		if(drop) {
+			// 2026-12-04 "IN Mute ON": notes are not sent until "IN Mute OFF". In real-time OSC the ids of the notes not sent are remembered,
+			// so that their /bp/env and /bp/off messages are not sent either, even after "IN Mute OFF" - fixed by Claude
 			sent++;
 			CsRTFreeEvent(&e);
 			continue;
