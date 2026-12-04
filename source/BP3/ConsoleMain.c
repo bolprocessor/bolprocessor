@@ -57,6 +57,7 @@ char TimefileName[500] = {0};
 char SpacefileName[500] = {0}; // Created by produce.php when the space bar is pressed, see CheckSpaceBar()
 char WaitSpacefileName[500] = {0}; // Created by the console while it waits for the space bar, so that produce.php can say so
 char WaitfileName[500] = {0}; // Created by the console while it waits for a note, MIDI Start, Continue or Stop, or forever, see ShowWait()
+char ReceivedfileName[500] = {0}; // Messages received from the MIDI input and performed, see ShowInteractionReceived() (2026-12-04)
 static int WaitShown = FALSE;
 int KeepTimeFile = FALSE; // Set when the performance is stopped, so that produce.php can display its date
 
@@ -397,6 +398,7 @@ CLEANUP:
 	if(strlen(TimefileName) > 0 && !KeepTimeFile) remove(TimefileName);
 	if(strlen(WaitSpacefileName) > 0) remove(WaitSpacefileName);
 	if(strlen(WaitfileName) > 0) remove(WaitfileName);
+	if(strlen(ReceivedfileName) > 0) remove(ReceivedfileName);
 	CreateDoneFile();
 	free(eventStack);
 	return EXIT_SUCCESS;
@@ -480,6 +482,8 @@ void CreateStopFile(void) {
 				// Waits for a note, MIDI Start, Continue or Stop, or forever: see ShowWait()
 				snprintf(WaitfileName,sizeof(WaitfileName),"%s_wait",thefile);
 				remove(WaitfileName);
+				snprintf(ReceivedfileName,sizeof(ReceivedfileName),"%s_received",thefile);
+				remove(ReceivedfileName);
 				}
 			else BPPrintMessage(0,odError, "=> Memory allocation failed for new_thefile in CreateStopFile()\n");
 			free(thefile);
@@ -2156,6 +2160,10 @@ int StopWaiting(int key,char ch) {
 		if(key == ((*p_INscript)[j]).key && time_now >= thisscripttime) {
 			if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"[%d] Good real-time message %d, time_now = %ld ms\n",j,key,time_now/1000L);
 			StopPlay = FALSE;
+			// 2026-12-04 Shown in the window of the performance - Claude
+			if(key == Start) InteractionReceived("Wait ended (MIDI Start)",FALSE);
+			else if(key == Continue) InteractionReceived("Wait ended (MIDI Continue)",FALSE);
+			else if(key == Stop) InteractionReceived("Wait ended (MIDI Stop)",FALSE);
 			if(!CsoundRT) TimeStopped +=  1000 * MIDIsyncDelay; // Necessary to restore the timing of the next events. Real-time Csound: see CsRTScripts()
 			((*p_INscript)[j]).chan = -1; // This input script is now deactivated
 			return(TRUE);
@@ -2299,6 +2307,70 @@ void ShowWait(char* line) {
 	fprintf(ptr,"%s\n",line);
 	my_fclose(ptr);
 	WaitShown = TRUE;
+	return;
+	}
+
+// 2026-12-04 Messages received from the MIDI input and performed (interaction files), displayed by the window of the performance:
+// ShowInteractionReceived(), called by ListenToEvents() in the main thread, writes them to the '_received' file as "NUMBER<tab>TEXT", read by time_poll.php.
+// InteractionReceived(text,frequent) is called by the MIDI thread:
+// - values of controllers (K values, tempo: 'frequent'), which may arrive dozens of times per second: only the latest text is kept, and written at most once every
+//   RECEIVEDINTERVAL ms, the first one at once, then the latest one received during the interval, so that the final position of a pedal is shown;
+// - other tasks (keys: Mute, Start play...): queued and all written in turn, at least RECEIVEDSTAY ms apart, so that the browser, polling every 200 ms, sees each one - Claude
+#define RECEIVEDINTERVAL 2000
+#define RECEIVEDSTAY 500
+#define RECEIVEDQUEUE 16
+static char ReceivedText[200] = {0};
+static volatile unsigned long ReceivedSeq = 0L; // Odd while ReceivedText is being changed
+static char ReceivedQueue[RECEIVEDQUEUE][200];
+static volatile int ReceivedIn = 0, ReceivedOut = 0;
+
+void InteractionReceived(const char* text,int frequent) {
+	int next;
+	if(frequent) {
+		ReceivedSeq++;
+		strncpy(ReceivedText,text,sizeof(ReceivedText) - 1);
+		ReceivedText[sizeof(ReceivedText) - 1] = '\0';
+		ReceivedSeq++;
+		return;
+		}
+	next = (ReceivedIn + 1) % RECEIVEDQUEUE;
+	if(next == ReceivedOut) return; // Queue full: this message is not displayed
+	strncpy(ReceivedQueue[ReceivedIn],text,sizeof(ReceivedQueue[0]) - 1);
+	ReceivedQueue[ReceivedIn][sizeof(ReceivedQueue[0]) - 1] = '\0';
+	ReceivedIn = next;
+	return;
+	}
+
+void ShowInteractionReceived(void) {
+	static unsigned long shownseq = 0L, number = 0L;
+	static UInt64 lastwrite = 0, lastfrequent = 0;
+	unsigned long seq;
+	UInt64 now;
+	char text[200];
+	FILE* ptr;
+
+	if(strlen(ReceivedfileName) == 0) return;
+	now = getClockTime() / 1000; // ms
+	if(lastwrite > 0 && now < lastwrite + RECEIVEDSTAY) return;
+	if(ReceivedOut != ReceivedIn) { // A task
+		strcpy(text,ReceivedQueue[ReceivedOut]);
+		ReceivedOut = (ReceivedOut + 1) % RECEIVEDQUEUE;
+		}
+	else { // The value of a controller
+		seq = ReceivedSeq;
+		if(seq == shownseq || (seq % 2L) == 1L) return; // Nothing new, or being written by the MIDI thread
+		if(lastfrequent > 0 && now < lastfrequent + RECEIVEDINTERVAL) return;
+		strcpy(text,ReceivedText);
+		if(ReceivedSeq != seq) return; // Changed while copying: next time
+		shownseq = seq;
+		lastfrequent = now;
+		}
+	ptr = my_fopen(1,ReceivedfileName,"w");
+	if(ptr == NULL) return;
+	// The number tells the browser that this is a new message, even with the same text
+	fprintf(ptr,"%lu\t%s\n",++number,text);
+	my_fclose(ptr);
+	lastwrite = now;
 	return;
 	}
 

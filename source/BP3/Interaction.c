@@ -309,6 +309,7 @@ int OnKeyExecute(void) {
 		OnKeyQueueOut = (OnKeyQueueOut + 1) % ONKEYQUEUE;
 		if(p_Script == NULL || x < 0 || (*p_Script)[x] == NULL) continue;
 		if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 Key received: executing “%s”\n",*((*p_Script)[x]));
+		{ char text[200]; snprintf(text,sizeof(text),"Executing “%s”",*((*p_Script)[x])); InteractionReceived(text,FALSE); } // 2026-12-04 Shown in the window of the performance - Claude
 		jdummy = 0L;
 		r = ExecScriptLine(NULL,wScript,FALSE,TRUE,(*p_Script)[x],jdummy,&jdummy,&idummy,&idummy);
 		if(r == ABORT || r == EXIT) break;

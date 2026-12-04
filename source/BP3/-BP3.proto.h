@@ -547,6 +547,8 @@ void CheckSpaceBar(void);
 void DescribeWait(int,int,int,char*,size_t);
 void ShowWait(char*);
 void CheckWaitEnd(void);
+void InteractionReceived(const char*,int);
+void ShowInteractionReceived(void);
 int Ctrl_adjust(MIDI_Event*,int,int,int);
 int ChangeStatus(int,int,int);
 int MakeMIDIFile(OutFileInfo* finfo);

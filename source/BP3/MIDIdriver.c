@@ -1262,6 +1262,7 @@ int ListenToEvents() {
 	if(EmergencyExit || Panic) return ABORT;
 	CheckSpaceBar(); // _script(Wait for Space)
 	CheckWaitEnd(); // Other waits, see ShowWait()
+	ShowInteractionReceived(); // Messages received from the MIDI input, see InteractionReceived()
 	if(!Interactive) return r;
     #if defined(__linux__)
 		snd_seq_event_t* ev = NULL;

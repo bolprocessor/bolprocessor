@@ -432,6 +432,17 @@ int MaybeWait(unsigned long current_time) {
 	}
 
 
+static void ReceivedKey(const char* what,int key,int chan) {
+	// 2026-12-04 Tells the window of the performance that a message of the MIDI input was performed (see InteractionReceived() in ConsoleMain.c).
+	// Called by the MIDI thread, hence local buffers - Claude
+	char note[100],text[200];
+	note[0] = '\0';
+	PrintThisNote(0,key,chan,0,note);
+	snprintf(text,sizeof(text),"%s (%s)",what,note);
+	InteractionReceived(text,FALSE);
+	return;
+	}
+
 int HandleInputEvent(const MIDIPacket* packet,MIDI_Event* e,int index) {
 	int x0,x1,x2,filter,c,c0,c1,c2,channel,i,j,jj,r,idummy,eventfound,pressed;
 	long jdummy;
@@ -693,6 +704,7 @@ INTERPRET:
 		if(pressed && EndRepeatChan > 0 && c1 == EndRepeatKey && c0 == (NoteOn+EndRepeatChan-1)) {
 			Nplay = 1; SynchroSignal = OFF;
 			ShowMessage(TRUE,wMessage,"Stop repeating!");
+			ReceivedKey("Stop repeating",c1,EndRepeatChan);
 			return(ENDREPEAT);
 			}
 		else {
@@ -701,12 +713,14 @@ INTERPRET:
 			if(!Mute) MuteNotesOff = TRUE;
 			Mute = TRUE;
 			if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Output muted (IN Mute ON)\n");
+			ReceivedKey("Mute ON",c1,MuteOnChan);
 			return(OK);
 			}
 		else {
 		if(pressed && MuteOffChan > 0 && c1 == MuteOffKey && c0 == (NoteOn+MuteOffChan-1)) {
 			Mute = FALSE;
 			if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Output no longer muted (IN Mute OFF)\n");
+			ReceivedKey("Mute OFF",c1,MuteOffChan);
 			// HideWindow(Window[wInfo]);
 			return(OK);
 			}
@@ -715,6 +729,7 @@ INTERPRET:
 			SkipFlag = FALSE;
 			// 2026-12-04 The callers of HandleInputEvent() ignore its result: stop() ends the performance as with the STOP button - fixed by Claude
 			MIDIQuitRequested = TRUE;
+			ReceivedKey("Quit",c1,QuitChan);
 			return(ABORT);
 			}
 		else {
@@ -722,6 +737,7 @@ INTERPRET:
 		// It returned QUICK, which the callers ignored - fixed by Claude
 		if(pressed && PlayChan > 0 && c1 == PlayKey && c0 == (NoteOn+PlayChan-1) && Jinscript == 0) {
 			SynchroSignal = PLAYNOW;
+			ReceivedKey("Start play",c1,PlayChan);
 			return(OK);
 			}
 		else {
@@ -731,12 +747,14 @@ INTERPRET:
 			Print(wMessage,"Play forever! (");
 			PrintThisNote(-1,EndRepeatKey,EndRepeatChan,wMessage,Message);
 			Print(wMessage," will stop)");
+			ReceivedKey("Play forever",c1,EverChan);
 			return(OK);
 			}
 		else {
 		if(pressed && RepeatChan > 0 && c1 == RepeatKey && c0 == (NoteOn + RepeatChan -1)) {
 			Nplay = c2;
 			SynchroSignal = OFF;
+			{ char what[60]; snprintf(what,sizeof(what),"Repeat %d times",c2); ReceivedKey(what,c1,RepeatChan); }
 			ClearMessage();
 			my_sprintf(Message,"Playing %ld times... (",(long)Nplay);
 			Print(wMessage,Message);
@@ -748,12 +766,14 @@ INTERPRET:
 		if(pressed && AgainChan > 0 && c1 == AgainKey && c0 == (NoteOn+AgainChan-1)) {
 			// 2026-12-04 The callers ignored AGAIN: the item being made is played once more (TakePlayAgain(), MakeSound()) - fixed by Claude
 			PlayAgainRequested = TRUE;
+			ReceivedKey("Play again",c1,AgainChan);
 			return(OK);
 			}
 		else {
 		if(pressed && DeriveFurtherChan > 0 && c1 == DeriveFurtherKey && c0 == (NoteOn+
 				DeriveFurtherChan-1)) {
 			DeriveFurther = 1 - DeriveFurther;
+			ReceivedKey(DeriveFurther ? "Derive further ON" : "Derive further OFF",c1,DeriveFurtherChan);
 			if(DeriveFurther)
 				ShowMessage(TRUE,wMessage,"Derive further flag ON");
 			else
@@ -783,6 +803,8 @@ INTERPRET:
 						if(TraceMIDIinteraction) {
 							BPPrintMessage(1,odInfo, "[%d] Good NoteOn key #%d, time = %ld ms, this script time = %ld ms\n", j, c1, time_now / 1000L, thisscripttime / 1000L);
 							}
+						// 2026-12-04 Shown in the window of the performance: the key of "IN Start play" with Synchronize start (instruction 97), or another wait - Claude
+						ReceivedKey((((*p_INscript)[j]).scriptline == 97) ? "Start play" : "Wait ended",c1,channel);
 						StopPlay = FALSE;
 					//	Oldtimestopped = TimeStopped; // 2024-07-03
 						// With real-time Csound, CsRTScripts() shifts the performance instead
@@ -807,9 +829,9 @@ INTERPRET:
 				if(ParamChan[i] != -1 && ParamKey[i] == c1 && c2 > 0
 									&& c0 == (NoteOn + ParamChan[i] - 1)) {
 				// IN Param key "Kx" = velocity "note" channel "1..16"
-					// 2026-12-04 Shown with "Trace MIDI interactions" only, without Notify(), which ran osascript for each value, and in a local buffer, since this is the MIDI thread - fixed by Claude
-					if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Setting K%d = %d (key %d channel %d)\n",i,c2,c1,ParamChan[i]);
+					// 2026-12-04 Shown in the window of the performance (at most once every 2 seconds), no longer in the trace, without Notify(), which ran osascript for each value - fixed by Claude
 					ParamValue[i] = c2;
+					{ char note[100],text[200]; note[0] = '\0'; PrintThisNote(0,c1,ParamChan[i],0,note); snprintf(text,sizeof(text),"K%d = %d (velocity of %s)",i,c2,note); InteractionReceived(text,FALSE); }
 					return(OK);
 					}
 				}
@@ -919,8 +941,8 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 			// Control parameter _Kx_ from #_0..127_ channel _1..16_
 				ParamControlChan = ParamChan[i];
 				ParamValue[i] = c2;
-				// 2026-12-04 Shown with "Trace MIDI interactions" only: Notify() ran osascript for each value of the controller (e.g. a pedal), in the MIDI thread - fixed by Claude
-				if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Setting K%d = %d (controller %d channel %d)\n",i,c2,c1,ParamChan[i]);
+				// 2026-12-04 Shown in the window of the performance (at most once every 2 seconds), no longer in the trace: Notify() ran osascript for each value of the controller (e.g. a pedal), in the MIDI thread - fixed by Claude
+				{ char text[100]; snprintf(text,sizeof(text),"K%d = %d (controller #%d channel %d)",i,c2,c1,ParamChan[i]); InteractionReceived(text,TRUE); }
 				return OK;
 				}
 			}
@@ -939,7 +961,7 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 			PedalPosition = c2;
 			SetTempo();
 			Newstatus = TRUE;
-			if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Tempo set by controller #%d: %.3f beats/mn\n",c1,(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.);
+			{ char text[100]; snprintf(text,sizeof(text),"Metronome %.3f beats/mn (controller #%d channel %d)",(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.,c1,SpeedChan); InteractionReceived(text,TRUE); }
 			}
 		r = OK;
 		}
@@ -954,6 +976,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 			&& c0 == (NoteOn + ResetWeightChan - 1)) {
 		ResetWeights = 1 - ResetWeights;
 		if(ResetWeights) NeverResetWeights = FALSE;
+		ReceivedKey(ResetWeights ? "Reset weights ON" : "Reset weights OFF",c1,ResetWeightChan);
 		if(!Improvize) 
 		my_sprintf(Message,"Reset weights: %s",Reality[ResetWeights]);
 		ShowMessage(TRUE,wMessage,Message);
@@ -961,7 +984,9 @@ int ChangeStatus(int c0,int c1,int c2) {
 	else {
 		if(UseEachSubChan > 0 && SUBthere && c1 == UseEachSubKey
 			&& c0 == (NoteOn + UseEachSubChan - 1)) {
-			UseEachSub = 1 - UseEachSub; if(!Improvize) 
+			UseEachSub = 1 - UseEachSub;
+			ReceivedKey(UseEachSub ? "Use each substitution ON" : "Use each substitution OFF",c1,UseEachSubChan);
+			if(!Improvize) 
 			my_sprintf(Message,"Play each substitution: %s",Reality[UseEachSub]);
 			ShowMessage(TRUE,wMessage,Message);
 			}
@@ -970,6 +995,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 				&& c0 == (NoteOn + SynchronizeStartChan - 1)) {
 				SynchronizeStart = 1 - SynchronizeStart;
 				if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"👉 Synchronize start: %s\n",SynchronizeStart ? "ON" : "OFF");
+				ReceivedKey(SynchronizeStart ? "Synchronize start ON" : "Synchronize start OFF",c1,SynchronizeStartChan);
 				if(!SynchronizeStart && PlayChan > 0) {
 					// 2026-12-04 Turned off: the waits for the key of "IN Start play" already registered (SynchronizeStartWait()) are cancelled - fixed by Claude
 					int jj,released = FALSE;
@@ -987,6 +1013,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 					&& Improvize && c2 > 0
 						&& c0 == (NoteOn + SetTimeChan - 1)) {
 					TimeMax = (long) c2 * 472;
+					{ char what[60]; snprintf(what,sizeof(what),"Max computation time %.2f s",(double) TimeMax / 1000.); ReceivedKey(what,c1,SetTimeChan); }
 					/* UseTimeLimit = */ LimCompute = LimTimeSet = TRUE;
 					my_sprintf(Message,
 						"Max computation time: %4.2f s.",(double) TimeMax/1000.);
@@ -996,6 +1023,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 					if(StriatedChan > 0 && c1 == StriatedKey
 								&& c0 == (NoteOn + StriatedChan - 1)) {
 						Nature_of_time = 1 - Nature_of_time;
+						ReceivedKey(Nature_of_time ? "Striated time" : "Smooth time",c1,StriatedChan);
 						my_sprintf(Message,
 							"Striated time: %s",Reality[Nature_of_time]);
 						ShowMessage(TRUE,wMessage,Message);
@@ -1006,6 +1034,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 						if(NoConstraintChan > 0 && c1 == NoConstraintKey
 									&& c0 == (NoteOn + NoConstraintChan - 1)) {
 							NoConstraint = 1 - NoConstraint;
+							ReceivedKey(NoConstraint ? "Ignore constraints ON" : "Ignore constraints OFF",c1,NoConstraintChan);
 							if(!Improvize) 
 							my_sprintf(Message,
 								"Ignore constraints: %s",Reality[NoConstraint]);
@@ -1026,6 +1055,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 								Nalpha = 100L;
 								PedalOrigin = -1;
 								SetTempo();
+								{ char what[60]; snprintf(what,sizeof(what),"Metronome %.3f beats/mn",(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.); ReceivedKey(what,c1,TclockChan); }
 						/*		ShowWindow(Window[wMetronom]);
 								BringToFront(Window[wMetronom]); */
 								Newstatus = TRUE;
@@ -1034,6 +1064,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 								if(Improvize && SkipChan > 0 && c1 == SkipKey
 											&& c0 == (NoteOn + SkipChan - 1)) {
 									SkipFlag = TRUE;
+									ReceivedKey("Skip next item",c1,SkipChan);
 									ShowMessage(TRUE,wMessage,"Skip next item");
 									}
 								}
