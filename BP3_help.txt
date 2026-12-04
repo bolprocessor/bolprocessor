@@ -61,6 +61,17 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     This parameter may control weights in grammar rules, velocities, etc. (see "Variable arguments")
 • A parameter can also be set to the velocity of a NoteOn, for example:
         Velocity parameter K1 = C3 channel 16
+• These instructions, and others assigning tasks to MIDI keys, are written in an
+    "interaction file" whose name starts with "-in.", named on top of the grammar or data
+    (e.g. "-in.abc1" in "-gr.koto3"). Interaction files of BP2 are accepted. Examples:
+        IN Quit F5 channel 15
+        IN Mute ON C6 channel 15
+        IN Synchro tag W1 = C3 channel 15
+        IN Param K9 = controller #0 channel 15
+• Interaction files act on the MIDI messages received from the MIDI input of the project.
+    Read https://bolprocessor.org/interactions-in-midi-and-csound/#interaction-files-in
+• Changes of parameters are only heard in items produced after them. To hear them
+    quickly, uncheck "Compute while playing" and set a short "Max advance time".
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful
