@@ -1507,7 +1507,19 @@ PRINTPROLONGATIONS:
 						}
 					else MystrcpyHandleToString(MAXLIN,0,line2,(*p_StringConstant)[j]);
 					// 2026-12-04 "line" was also the first argument, which is undefined behaviour: with glibc (Linux) "_scale(" was lost in the output text ("Cmaj,0)") - fixed by Claude
-					snprintf(line + strlen(line),MAXLIN - strlen(line),"%s,%d",line2,(int)(*p_NumberConstant)[(p - j) / MAXSTRINGCONSTANTS]);
+					// 2026-12-05 Appended with explicit lengths within MAXLIN: snprintf() and strncat() here made GCC warn of a possible truncation (-Wformat-truncation, -Wstringop-truncation) - by Claude
+					{
+					char number[16];
+					size_t n,m;
+					snprintf(number,sizeof(number),",%d",(int)(*p_NumberConstant)[(p - j) / MAXSTRINGCONSTANTS]);
+					n = strlen(line); m = strlen(line2);
+					if(n + m > MAXLIN - 1) m = MAXLIN - 1 - n;
+					memcpy(line + n,line2,m); n += m;
+					m = strlen(number);
+					if(n + m > MAXLIN - 1) m = MAXLIN - 1 - n;
+					memcpy(line + n,number,m); n += m;
+					line[n] = '\0';
+					}
 					}
 				else if((r=Display('\0',nhomo,levpar,homoname,depth,p_maxib,pp_a,&i,istemplate,(tokenbyte)0,
 						(tokenbyte)0,nocode,pp_b,p_ib,f,th,line,NULL,-1)) != OK) {
