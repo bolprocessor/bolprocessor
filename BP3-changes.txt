@@ -10,6 +10,8 @@ https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3
 Interactive processes (from BP2) have been implemented again, also in real-time Csound and SuperCollider:
 https://bolprocessor.org/interactions-in-midi-and-csound/
 https://bolprocessor.org/interactive-improvisation/
+On MacOS, if MAMP is used, it can also be started with the Start button of the MAMP application, read:
+https://bolprocessor.org/install-mamp-or-xampp-on-macos/
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/
