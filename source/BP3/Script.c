@@ -435,8 +435,10 @@ int ExecScriptLine(char*** p_keyon,int w,int check,int nocomment,char **p_line,l
 	r = MISSED;
 
 	ERR:
-	my_sprintf(Message,">>> Script aborted on: %s\n",*p_line);
-	Print(wTrace,Message);
+	if(w != wInteraction) { // 2026-12-05 ApplyInteraction() reports the lines of an interaction file it ignores - by Claude
+		my_sprintf(Message,">>> Script aborted on: %s\n",*p_line);
+		Print(wTrace,Message);
+		}
 	if(r != EXIT) r = ABORT;
 		
 	QUIT:

@@ -2375,11 +2375,15 @@ int CheckUsedKey(char*** p_keyon,int i1,int i2) {
 		}
 	// BPPrintMessage(0,odInfo,"Script key = %d chan = %d, on = %d\n",key,chan,(int)(*p_keyon[chan])[key]);
 	if((*p_keyon[chan])[key]) {
-		Print(wTrace,"Key '");
+		// 2026-12-05 In an interaction file, ApplyInteraction() reports it with the line that took the key. Otherwise the name of the key is printed (PrintThisNote() only writes it in its last argument: the message was "Key '' is already used.") - by Claude
+		if(InteractionKeyConflict(key,chan)) return(MISSED);
 		PrintThisNote(-1,key,chan,wTrace,Message);
-		Print(wTrace,"' is already used.\n");
+		BPPrintMessage(0,odWarning,"=> Key %s is already used\n",Message);
 		return(MISSED);
 		}
-	else (*p_keyon[chan])[key] = TRUE;
+	else {
+		(*p_keyon[chan])[key] = TRUE;
+		InteractionKeyTaken(key,chan);
+		}
 	return(OK);
 	}

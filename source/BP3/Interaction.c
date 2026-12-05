@@ -67,6 +67,36 @@ static int OnKeyQueue[ONKEYQUEUE];
 static volatile int OnKeyQueueIn = 0, OnKeyQueueOut = 0;
 static int SaidNoKeyTag[MAXWAIT+1];
 static int SaidNoStartKey = FALSE;
+// 2026-12-05 Keys used by the lines of the file while it is applied (ApplyInteraction()), so that a key given to two
+// instructions is reported with both lines: CheckUsedKey() (ScriptUtils.c) calls InteractionKeyTaken() and InteractionKeyConflict()
+static int ApplyingInteraction = FALSE;
+static char *InteractionCurrentLine = NULL;
+static char *KeyOwner[MAXCHAN+1][MAXKEY+1];	// Copy of the line that took each key, NULL if free
+static int ConflictKey = -1, ConflictChan = -1;
+
+static void FreeKeyOwners(void) {
+	int ch,k;
+	for(ch=0; ch <= MAXCHAN; ch++) for(k=0; k <= MAXKEY; k++) {
+		if(KeyOwner[ch][k] != NULL) free(KeyOwner[ch][k]);
+		KeyOwner[ch][k] = NULL;
+		}
+	}
+
+void InteractionKeyTaken(int key,int chan) {
+	char *copy;
+	if(!ApplyingInteraction || InteractionCurrentLine == NULL) return;
+	if(key < 0 || key > MAXKEY || chan < 0 || chan > MAXCHAN || KeyOwner[chan][key] != NULL) return;
+	if((copy = (char*) malloc(strlen(InteractionCurrentLine) + 1)) == NULL) return;
+	strcpy(copy,InteractionCurrentLine);
+	KeyOwner[chan][key] = copy;
+	}
+
+int InteractionKeyConflict(int key,int chan) {
+	// TRUE if the conflict is reported by ApplyInteraction(), which names the line that took the key
+	if(!ApplyingInteraction) return(FALSE);
+	ConflictKey = key; ConflictChan = chan;
+	return(TRUE);
+	}
 
 static int StartsWithNoCase(const char* line,const char* word) {
 	// TRUE if 'line' starts with 'word', case ignored (strncasecmp() is not available with every compiler, e.g. on Windows)
@@ -140,6 +170,8 @@ int ApplyInteraction(void) {
 		for(j=0; j <= MAXKEY; j++) (*p_keyon[i])[j] = 0;
 		}
 	noteconventionmem = NoteConvention;
+	FreeKeyOwners();
+	ApplyingInteraction = TRUE;
 	set = ignored = 0; iline = -1;
 	r = OK;
 	p_line = NULL;
@@ -167,13 +199,23 @@ int ApplyInteraction(void) {
 		if((*p_line)[0] == '-' || (*p_line)[0] == '+') continue;
 		InteractionIgnored = FALSE;
 		posdir = -1L; changed = keep = 0;
+		ConflictKey = ConflictChan = -1;
+		InteractionCurrentLine = *p_line;
 		r = ExecScriptLine(p_keyon,wInteraction,FALSE,FALSE,p_line,ZERO,&posdir,&changed,&keep);
+		InteractionCurrentLine = NULL;
 		if(r == EXIT) goto QUIT;
 		if(r != OK || InteractionIgnored) {
 			ignored++;
 			if(verbose && iline < MAXINTERACTIONLINES) InteractionLineIgnored[iline] = TRUE;
 			if(verbose) {
-				if(r == OK) BPPrintMessage(0,odWarning,"=> Interaction file: “%s” has no effect in BP3, ignored\n",*p_line);
+				if(ConflictKey >= 0) {
+					char keyname[MAXLIN];
+					PrintThisNote(-1,ConflictKey,ConflictChan,wInteraction,keyname);
+					if(ConflictChan >= 0 && ConflictChan <= MAXCHAN && ConflictKey <= MAXKEY && KeyOwner[ConflictChan][ConflictKey] != NULL)
+						BPPrintMessage(0,odWarning,"=> Interaction file: “%s” ignored, because key %s is already used by “%s”\n",*p_line,keyname,KeyOwner[ConflictChan][ConflictKey]);
+					else BPPrintMessage(0,odWarning,"=> Interaction file: “%s” ignored, because key %s is already used by another instruction\n",*p_line,keyname);
+					}
+				else if(r == OK) BPPrintMessage(0,odWarning,"=> Interaction file: “%s” has no effect in BP3, ignored\n",*p_line);
 				else BPPrintMessage(0,odWarning,"=> Interaction file: “%s” is not a valid instruction, ignored\n",*p_line);
 				}
 			r = OK;
@@ -192,6 +234,9 @@ int ApplyInteraction(void) {
 		}
 
 QUIT:
+	ApplyingInteraction = FALSE;
+	InteractionCurrentLine = NULL;
+	FreeKeyOwners();
 	MyDisposeHandle((Handle*)&p_line);
 	NoteConvention = noteconventionmem;
 	for(i=1; i <= MAXCHAN; i++) {

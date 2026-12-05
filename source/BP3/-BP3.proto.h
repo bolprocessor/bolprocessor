@@ -465,6 +465,8 @@ int SendMIDIevent(int,int,int,int,int,int,int,Milliseconds,int,int*);
 // Interaction.c (ResetInteraction() is declared above)
 int InteractionAllowed(int);
 int ApplyInteraction(void);
+void InteractionKeyTaken(int,int);
+int InteractionKeyConflict(int,int);
 int AddKeyWait(int,int,unsigned long);
 int SynchroTagWaits(long,unsigned long);
 int SynchronizeStartWait(unsigned long);
