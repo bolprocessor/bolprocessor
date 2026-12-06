@@ -14,6 +14,9 @@ On MacOS, if MAMP is used, it can also be started with the Start button of the M
 https://bolprocessor.org/install-mamp-or-xampp-on-macos/
 The INIT: section of grammars has been implemented again, read:
 https://bolprocessor.org/bol-processor-syntax/#init-section
+Windows users: the installer "BolProcessorInstaller.exe" has been updated; if your antivirus rejects "bp.exe", or if it needs to be recompiled, read the instructions on:
+https://bolprocessor.org/quick-install-windows/#antivirus
+https://bolprocessor.org/quick-install-windows/#compile-the-bp-exe-console-if-necessary
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/
