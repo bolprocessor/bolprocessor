@@ -74,7 +74,7 @@ int PlaySelection(int w, int all) {
 		if((r=CompileAlphabet()) != OK) goto END;
 		}
 
-	// if((r=UpdateGlossary()) != OK) goto END;
+	if((r=UpdateGlossary()) != OK) goto END; // 2026-12-06 Glossary ("-gl" file), see Glossary.c
 	if(CompileRegressions() != OK) goto END;
 
 	r = MISSED;
@@ -390,7 +390,10 @@ int PlayBuffer1(tokenbyte ***pp_buff,int onlypianoroll) {
 		if(CopyBuf(pp_buff,&p_b) == ABORT) return(ABORT);
 		}
 
-	/*	
+	// 2026-12-06 Variables defined in the glossary are replaced by their definitions (see Glossary.c) - by Claude
+	if(GlossGram.p_subgram != NULL && (result=ApplyGlossary(pp_buff)) != OK) goto SORTIR;
+
+	/*	BP2 version
 	//// Using glossary
 	if(GlossGram.p_subgram != NULL && NeedGlossary(pp_buff) && !onlypianoroll) {
 		displayProducemem = DisplayProduce;

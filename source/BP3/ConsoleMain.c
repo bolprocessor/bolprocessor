@@ -1663,7 +1663,10 @@ int LoadInputFiles(const char* pathnames[WMAX]) {
 						case wData:
 							LoadedData = TRUE;
 							break;
-			//			case wGlossary:			LoadedGl = TRUE; break;
+						case wGlossary: // 2026-12-06 Compiled by UpdateGlossary() (see Glossary.c)
+							strcpy(FileName[wGlossary],pathnames[w]);
+							LoadedGl = TRUE; CompiledGl = FALSE;
+							break;
 						}
 					break;
 				case wCsoundResources:

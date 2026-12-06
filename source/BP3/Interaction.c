@@ -98,7 +98,7 @@ int InteractionKeyConflict(int key,int chan) {
 	return(TRUE);
 	}
 
-static int StartsWithNoCase(const char* line,const char* word) {
+int StartsWithNoCase(const char* line,const char* word) {
 	// TRUE if 'line' starts with 'word', case ignored (strncasecmp() is not available with every compiler, e.g. on Windows)
 	for(; *word != '\0'; line++, word++)
 		if(tolower((unsigned char) *line) != tolower((unsigned char) *word)) return FALSE;

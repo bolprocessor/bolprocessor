@@ -411,10 +411,17 @@ A "subgrammar" in which the candidate rule is selected for the (1) leftmost and 
 • If several rules are candidate the uppermost one is selected. There is no random choice.
 ### Glossary
 • A glossary is a special "subgrammar" that is applied to the "work string" just before
-    it is played on the MIDI outup or displayed on the graphic window.  A convenient
+    it is played or displayed on the graphic window.  A convenient
     use of glossary is to define instructions that are particular to the sound system.
 • For instance, -gl.GeneralMIDI contains the code needed to select sound 'patches' on
     any synthesizer in the "General MIDI" standard.
+• A grammar or data uses it with a line "-gl.NAME" on top, e.g. "-gl.GeneralMIDI".
+    Its variables can then be written in items: "Violin -- C4 D4 E4" plays
+    "_script(MIDI program 41) -- C4 D4 E4".
+• Each line of a glossary is a definition "X --> ..." or "Define X ...", where X is a single variable,
+    optionally preceded by a label "[n]". A definition may use other variables of the glossary,
+    but not itself. A line "Note convention = ..." applies to the definitions that follow it.
+• The item produced by a grammar keeps the variables: they are only replaced when it is played.
 ### TEMPLATES: [Subgrammar type]
 A list of 'templates' used by a true BP grammar. See reference manual.
 ### REC

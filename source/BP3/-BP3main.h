@@ -432,7 +432,7 @@ int Jwheel,Jfeet,Jdisk;
 int Jbutt; // Number of buttons created in dialogs
 // ControlHandle Hbutt[MAXBUTT];
 int CompiledGr,CompiledPt,CompiledAl,CompiledIn,CompiledCsObjects,
-	CompiledRegressions,LoadedIn,LoadedCsoundInstruments,Interactive,
+	CompiledRegressions,LoadedIn,LoadedGl,CompiledGl,LoadedCsoundInstruments,Interactive,
 	NotFoundMetronom,NotFoundNatureTime;
 int NotBPCase[MAXNOTBPCASES];
 int Grammar_has_periods;

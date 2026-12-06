@@ -329,7 +329,7 @@ extern int Jwheel,Jfeet,Jdisk;
 extern int Jbutt;
 // extern ControlHandle Hbutt[MAXBUTT];
 extern int CompiledGr,CompiledPt,CompiledAl,CompiledIn,
-	CompiledCsObjects,CompiledRegressions,LoadedIn,LoadedCsoundInstruments,
+	CompiledCsObjects,CompiledRegressions,LoadedIn,LoadedGl,CompiledGl,LoadedCsoundInstruments,
 	Interactive,NotFoundMetronom,NotFoundNatureTime;
 extern int NotBPCase[MAXNOTBPCASES];
 extern int Grammar_has_periods;

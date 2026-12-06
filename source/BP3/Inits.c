@@ -289,6 +289,7 @@ int Inits(void) {
 	NewEnvironment = NewColors = Help = FALSE;
 	ObjectMode = ObjectTry = Final = LoadedScript = FALSE;
 	LoadedIn = FALSE;
+	LoadedGl = CompiledGl = FALSE; // 2026-12-06 Glossary (see Glossary.c)
 	TransposeInput = FALSE; TransposeValue = 0;
 	CompiledGr = CompiledAl = CompiledPt = CompiledIn = CompiledCsObjects
 		= CompiledRegressions = NotFoundMetronom = NotFoundNatureTime = ToldPitchbend = ToldStop = 0;

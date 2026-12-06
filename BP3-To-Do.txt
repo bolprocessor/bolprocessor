@@ -60,10 +60,5 @@ Standalone application
 https://github.com/cztomczak/phpdesktop/issues
 
 
-Actions
--------
-
-- Restore the use of glossaries? Not sure it's worth it.
-
 
 ========
