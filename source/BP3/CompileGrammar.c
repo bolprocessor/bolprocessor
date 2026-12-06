@@ -42,9 +42,54 @@
 int trace_compile_alphabet = 0;
 int trace_compile_grammar = 0;
 
+// 2026-12-05 Adds an instruction of the INIT: section to p_InitScriptLine (one instruction per line) - by Claude
+static int AppendInitScriptLine(char **p_instr) {
+	long len0,len;
+
+	len = MyHandleLen(p_instr);
+	if(p_InitScriptLine == NULL) {
+		if((p_InitScriptLine = (char**) GiveSpace((Size)(len + 1) * sizeof(char))) == NULL) return(ABORT);
+		(*p_InitScriptLine)[0] = '\0';
+		len0 = -1;
+		}
+	else {
+		len0 = MyHandleLen(p_InitScriptLine);
+		if(MySetHandleSize((Handle*)&p_InitScriptLine,(Size)(len0 + len + 2) * sizeof(char)) != OK) return(ABORT);
+		(*p_InitScriptLine)[len0] = '\n';
+		}
+	strcpy(&((*p_InitScriptLine)[len0 + 1]),*p_instr);
+	return(OK);
+	}
+
+
+// 2026-12-05 Is this line the end of an INIT: section? It ends at the first line of the grammar itself: a subgrammar type (RND, ORD...),
+// a line starting with '-' (separator, file name), '_' (e.g. _mm(60) _striated) or "gram#", a rule, another "INIT:", or a section header - by Claude
+int InitSectionEnds(char **p_line) {
+	char *p,*q;
+	int i,type,notbp;
+
+	if(p_line == NULL) return(TRUE);
+	if((*p_line)[0] == '\0') return(FALSE); // "//" comment
+	if((*p_line)[0] == '-' || (*p_line)[0] == '_') return(TRUE);
+	q = &(InitToken[0]);
+	if(Match(TRUE,p_line,&q,strlen(InitToken))) return(TRUE);
+	q = "gram#";
+	if(Match(FALSE,p_line,&q,5)) return(TRUE);
+	for(i=0; i < MAXARROW; i++)
+		if(strstr(*p_line,Arrow[i]) != NULLSTR) return(TRUE);
+	if(Mystrcmp(p_line,"TIMEPATTERNS:") == 0 || Mystrcmp(p_line,"TEMPLATES:") == 0
+		|| Mystrcmp(p_line,"DATA:") == 0 || Mystrcmp(p_line,"COMMENT:") == 0) return(TRUE);
+	notbp = NotBPCase[2];
+	p = *p_line;
+	type = GetSubgramType(&p);
+	NotBPCase[2] = notbp; // GetSubgramType() sets it for SUB, SUB1 and POSLONG
+	return(type != -1);
+	}
+
+
 int CompileGrammar(int verbose,t_gram* p_gram) {
 	int i,istart,igram,irul,gap,check,needsnumber,fatal,onerulefound,tracecompile,r,rep,
-		dirtymem,done,changednumber;
+		dirtymem,done,changednumber,initsection,initwas;
 	long pos,posmax,posline,posinstr,starttrace,origin,end,dummy,startsel,endsel;
 	char *p,*q,**p_line,**p_line2;
 	t_rule **ptr;
@@ -168,10 +213,25 @@ int CompileGrammar(int verbose,t_gram* p_gram) {
 	for(i=1; i < MAXPARAMCTRL; i++) {
 		ParamInit[i] = ParamValue[i] = INT_MAX;
 		ParamChan[i] = -1;
+		ParamInitScript[i] = INT_MAX;
 		}
 	p_line = NULL;
-	InitThere = 0; p_InitScriptLine = NULL;
+	InitThere = 0;
+	ptr1 = (Handle) p_InitScriptLine; // 2026-12-05 Not released by ReleaseGrammarSpace(p_gram,FALSE) (GetRelease.c)
+	MyDisposeHandle(&ptr1);
+	p_InitScriptLine = NULL;
+	initsection = FALSE;
 	while(ReadLine(NO,YES,wGrammar,&pos,posmax,&p_line,&gap) == OK) {
+		// 2026-12-05 A line "INIT:" alone starts a section of script instructions, one per line, ending at the first line of the grammar itself
+		// (InitSectionEnds()); "INIT: instruction" is a single instruction, as in BP2 - by Claude
+		if(initsection) {
+			if(InitSectionEnds(p_line)) initsection = FALSE;
+			else {
+				if((*p_line)[0] == '\0') goto NEXTLINE; // "//" comment
+				istart = 0;
+				goto INITLINE;
+				}
+			}
 		if((*p_line)[0] == '\0') goto NEXTLINE;
 		if(Mystrcmp(p_line,"DATA:") == 0) break;
 		if(Mystrcmp(p_line,"COMMENT:") == 0) break;
@@ -195,11 +255,15 @@ int CompileGrammar(int verbose,t_gram* p_gram) {
 		p = &((*p_line)[0]); q = &(InitToken[0]);
 		if(Match(TRUE,p_line,&q,strlen(InitToken))) {
 			istart = strlen(InitToken);
+INITLINE:
 			origin = (long) posline + istart + gap;
 			end = (long) posline + MyHandleLen(p_line) + gap;
 			while(MySpace(GetTextChar(wGrammar,origin))) origin++;
 			posinstr = origin;
-			if(origin >= end) goto NEXTLINE;
+			if(origin >= end) {
+				if(istart > 0) initsection = TRUE; // "INIT:" alone
+				goto NEXTLINE;
+				}
 			if((end - origin) >= MAXLIN) {
 				Print(wTrace,"Too long argument for 'INIT:'\n");
 				ReleaseGrammarSpace(p_gram,FALSE);
@@ -221,24 +285,28 @@ int CompileGrammar(int verbose,t_gram* p_gram) {
 				return(MISSED);
 				}
 			check = 2; // Will not create a script line
+			initwas = InitThere;
 			rep = ExecScriptLine(NULL,wScript,check,FALSE,p_line2,dummy,&posinstr,&i,&i);
 			if(rep == OK) {
 				// This will set InitThere to 1 if "Play ..." instruction has been found.
-				if(InitThere == 0) {
-					InitThere = 2;
-					if((p_InitScriptLine=(char**) GiveSpace((Size)
-							(1 + MyHandleLen(p_line2)) * sizeof(char))) == NULL) {
+				// 2026-12-05 Every instruction is kept (only the first one was), to be executed by ExecInitScript() before production starts - by Claude
+				if(!(InitThere == 1 && initwas != 1) && (*p_line2)[0] != '\0') {
+					if(InitThere == 0) InitThere = 2;
+					if(AppendInitScriptLine(p_line2) != OK) {
+						MyDisposeHandle((Handle*)&p_line2);
 						ReleaseGrammarSpace(p_gram,FALSE);
 						MyDisposeHandle((Handle*)&p_line);
 						if(CompileOn) CompileOn--;
 						return(ABORT);
 						}
-					MystrcpyHandleToHandle(0,&p_InitScriptLine,p_line2);
 					}
 				MyDisposeHandle((Handle*)&p_line2);
 				goto NEXTLINE;
 				}
-			else Print(wTrace,"Unable to make sense of 'INIT:'\n");
+			else {
+				BPPrintMessage(0,odError,"=> Unable to make sense of this instruction of 'INIT:': %s\n",*p_line2);
+				N_err++;
+				}
 			MyDisposeHandle((Handle*)&p_line2);
 			if(rep != OK) {
 				ReleaseGrammarSpace(p_gram,FALSE);
@@ -370,7 +438,9 @@ int CompileGrammar(int verbose,t_gram* p_gram) {
 	CheckGotoFailed(p_gram);
 	if(verbose) BPPrintMessage(0,odInfo,"\nErrors: %ld\n",(long)N_err);
 	for(i=1; i < MAXPARAMCTRL; i++) {
-		if(ParamInit[i] == INT_MAX) ParamInit[i] = ParamValue[i] = 127;
+		// 2026-12-05 A value given by 'Set parameter Kx = value' in INIT: replaces the one of '<Kx=y>' - by Claude
+		if(ParamInitScript[i] != INT_MAX) ParamInit[i] = ParamValue[i] = ParamInitScript[i];
+		else if(ParamInit[i] == INT_MAX) ParamInit[i] = ParamValue[i] = 127;
 		}
 	if(Jflag > 0) for(i=1; i <= Jflag; i++) (*p_Flag)[i] = ZERO;
 	if(verbose) {

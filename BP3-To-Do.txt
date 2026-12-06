@@ -45,17 +45,10 @@ Csound
 - Design an instrument that would create a switched bandpass filter with either a sound file or another instrument as input. The idea is to reproduce the effect of sympathetic strings and use it to add partials to other instruments (much like the Indian tanpura). This device had been successfully wired as a "switch filter" in the Shruti Harmonium.
 
 
-MIDI input
-----------
-
-- Implement more script instructions previously designed for BP2.
-
-
 Real-time MIDI
 --------------
 
 — In Linux, it seems that the two virtual ports 'VirMIDI 0-0' and 'VirMIDI 0-1' are not communicating with other ports even though their connections are valid.
-- Put some scripts on top of a grammar (the INIT: section) to run them before the production is started. This will notably allow setting up parameters K1, K2… K127.
 - Implement a connection with FluidSynth (https://www.fluidsynth.org/)
 
 
@@ -70,7 +63,6 @@ https://github.com/cztomczak/phpdesktop/issues
 Actions
 -------
 
-- Implement expand-item & show-beats options.
 - Restore the use of glossaries? Not sure it's worth it.
 
 

@@ -55,6 +55,10 @@
 // once the bug has been fixed in Csound.
 #ifndef CSOUND_SECTIONS
 #define CSOUND_SECTIONS 0
+
+// 2026-12-05 Parts of the INIT: section of a grammar executed by ExecInitScript()
+#define INIT_SETTINGS 1	// before production starts: all instructions but those sending MIDI messages
+#define INIT_MIDI 2		// at the start of the first item played: instructions sending MIDI messages
 #endif
 
 // 1 for debugging memory, 0 otherwise

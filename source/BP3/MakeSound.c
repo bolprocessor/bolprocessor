@@ -593,6 +593,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 			}
 		if(trace_makesound)
 			BPPrintMessage(0,odInfo,"Tcurr = %ld, occurrence = %d, t0 = %ld (ms), t1 = %ld (ms), Time_res = %ld\n\n",(long)Tcurr,occurrence,(long)t0,(long)t1,(long)Time_res);
+		// 2026-12-05 MIDI messages of the INIT: section of the grammar, at the start of the first item played (ExecInitScript()) - by Claude
+		if(occurrence == 0 && InitMIDIPending && (result = ExecInitScript(INIT_MIDI)) != OK) goto OVER;
 		// 2026-12-04 "Synchronize start": the item waits for the key of "IN Start play" (Interaction.c)
 		if(occurrence == 0 && (result = SynchronizeStartWait(1000L * Tcurr * Time_res)) != OK) goto OVER;
 			

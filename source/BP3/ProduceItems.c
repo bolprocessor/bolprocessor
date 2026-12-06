@@ -105,13 +105,8 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 		ResetRememberedParameters(); // 2026-11-12 - fixed by Claude
 		}
 	// if(!PlaySelectionOn && ResetControllers) ResetMIDIControllers(YES,YES,NO);
-	if(!PlaySelectionOn && (InitThere == 2)) {
-		if(!ScriptExecOn) {
-			CurrentDir = WindowParID[wScript];
-			CurrentVref = TheVRefNum[wScript];
-			}
-		check = 0; // This will create a script line
-		if(ExecScriptLine(NULL,wScript,check,TRUE,p_InitScriptLine,size,&size,&i,&i) != OK) {
+	if(!PlaySelectionOn && p_InitScriptLine != NULL) { // 2026-12-05 All instructions of INIT: (ExecInitScript()) - by Claude
+		if(ExecInitScript(INIT_SETTINGS) != OK) {
 			r = MISSED; goto QUIT;
 			}
 		}

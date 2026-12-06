@@ -12,6 +12,8 @@ https://bolprocessor.org/interactions-in-midi-and-csound/
 https://bolprocessor.org/interactive-improvisation/
 On MacOS, if MAMP is used, it can also be started with the Start button of the MAMP application, read:
 https://bolprocessor.org/install-mamp-or-xampp-on-macos/
+The INIT: section of grammars has been implemented again, read:
+https://bolprocessor.org/bol-processor-syntax/#init-section
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/

@@ -35,6 +35,9 @@
 #include "-BP3.h"
 #include "-BP3decl.h"
 
+// 2026-12-05 Part of the INIT: section being executed (ExecInitScript()): 0 = every instruction, otherwise INIT_SETTINGS or INIT_MIDI
+static int InitScriptPart = 0;
+
 /* int RunScript(int w,int quick)
 {
 long pos,posline,posmax,posdir;
@@ -406,6 +409,9 @@ int ExecScriptLine(char*** p_keyon,int w,int check,int nocomment,char **p_line,l
 			if(c != '\0' && !isspace(c) && !isdigit(c) && !ispunct((*p_arg)[j-1])) continue;
 			r = GetScriptArguments(i,p_arg,istart);
 			newarg = FALSE;
+			// 2026-12-05 INIT: instructions are executed in two parts (ExecInitScript())
+			if(r == OK && InitScriptPart != 0
+					&& (InitSendsMIDI((*h_ScriptIndex)[i]) != (InitScriptPart == INIT_MIDI))) goto QUIT;
 			if(r == OK) r = DoScript(i,p_keyon,w,check,(*h_ScriptIndex)[i],p_posdir,p_changed,&newarg,FALSE);
 			else {
 				BPPrintMessage(0,odError,"=> Error GetScriptArguments()\n");
@@ -444,6 +450,57 @@ int ExecScriptLine(char*** p_keyon,int w,int check,int nocomment,char **p_line,l
 	QUIT:
 	MyDisposeHandle((Handle*)&p_arg);
 	EndScript();
+	return(r);
+	}
+
+
+// 2026-12-05 Instructions of the INIT: section of the grammar (p_InitScriptLine, one per line) - by Claude
+// part = INIT_SETTINGS, before production starts (ProduceItems(), PlaySelection()): all but those sending MIDI messages,
+// which would be lost since the MIDI file is opened by MakeSound(); InitMIDIPending is then set.
+// part = INIT_MIDI, by MakeSound() at the start of the first item played, once the outputs are ready: those sending MIDI messages,
+// at the date of the start of the item, as _script() at the start of the item would.
+
+int InitSendsMIDI(int instr) {
+	switch(instr) {
+		case 71:	// MIDI program
+		case 75:	// MIDI controller
+		case 76: case 77:	// MIDI local control OFF/ON
+		case 78:	// MIDI all notes off
+		case 79: case 80:	// MIDI Omni mode OFF/ON
+		case 81: case 82:	// MIDI Mono/Poly mode ON
+		case 83: case 84:	// MIDI decimal/hexa send
+		case 86: case 87:	// MIDI switch ON/OFF
+		case 190: case 191: case 192:	// MIDI send Start/Continue/Stop
+			return(TRUE);
+		}
+	return(FALSE);
+	}
+
+int ExecInitScript(int part) {
+	char **p_line;
+	long i,j,len,x;
+	int k,r;
+
+	if(part == INIT_SETTINGS) InitMIDIPending = FALSE;
+	if(p_InitScriptLine == NULL) return(OK);
+	if(part == INIT_MIDI && !InitMIDIPending) return(OK);
+	if(!ScriptExecOn) {
+		CurrentDir = WindowParID[wScript];
+		CurrentVref = TheVRefNum[wScript];
+		}
+	len = MyHandleLen(p_InitScriptLine);
+	if((p_line = (char**) GiveSpace((Size)(len + 1) * sizeof(char))) == NULL) return(ABORT);
+	r = OK;
+	InitScriptPart = part;
+	for(i=0; i < len && r == OK; i = j + 1) {
+		for(j=i; j < len && (*p_InitScriptLine)[j] != '\n'; j++) (*p_line)[j-i] = (*p_InitScriptLine)[j];
+		(*p_line)[j-i] = '\0';
+		x = ZERO;
+		r = ExecScriptLine(NULL,wScript,0,TRUE,p_line,x,&x,&k,&k); // check = 0: executed
+		}
+	InitScriptPart = 0;
+	MyDisposeHandle((Handle*)&p_line);
+	InitMIDIPending = (part == INIT_SETTINGS);
 	return(r);
 	}
 

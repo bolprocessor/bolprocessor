@@ -142,7 +142,9 @@ char *****pp_StringList,****p_StringList;
 int iString,NrStrings,SizeStringList;
 char ****p_Bol,****p_Patt,****p_Flagname,****p_Script,****p_Var,****p_Homo,****p_Token;
 tokenbyte ***pp_Scrap,**p_Scrap,**p_Initbuff;
-char **p_InitScriptLine;
+char **p_InitScriptLine; // Instructions of the INIT: section of the grammar, one per line (2026-12-05)
+int ParamInitScript[MAXPARAMCTRL]; // 2026-12-05 Values of Kx given by 'Set parameter' in INIT:, INT_MAX if none
+int InitMIDIPending = FALSE; // 2026-12-05 MIDI messages of INIT: to be sent at the start of the first item (ExecInitScript())
 unsigned Seed,UsedRandom;
 int TraceZouleb;
 short CurrentVref,LastVref;

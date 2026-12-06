@@ -105,6 +105,8 @@ extern char ****p_Bol,****p_Patt,****p_Flagname,****p_Script,
 	****p_Var,****p_Homo,****p_Token;
 extern tokenbyte ***pp_Scrap,**p_Scrap,**p_Initbuff;
 extern char **p_InitScriptLine;
+extern int ParamInitScript[MAXPARAMCTRL];
+extern int InitMIDIPending;
 extern unsigned Seed,UsedRandom;
 extern int TraceZouleb;
 extern short CurrentVref,LastVref;

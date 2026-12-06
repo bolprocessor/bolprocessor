@@ -376,10 +376,12 @@ int ReleaseGrammarSpace(t_gram* p_gram,int all) {
 		MyDisposeHandle(&ptr);
 		p_gram->p_subgram = NULL;
 		}
-	ptr = (Handle) p_InitScriptLine;
-	MyDisposeHandle(&ptr);
-	p_InitScriptLine = NULL;
 	if(all) {
+		// 2026-12-05 The INIT: instructions are released only here and by CompileGrammar() before a new compilation: grammars are compiled in Gram_compile,
+		// copied to Gram, and ReleaseGrammarSpace(&Gram_compile,FALSE) disposed of them, so they were never executed - fixed by Claude
+		ptr = (Handle) p_InitScriptLine;
+		MyDisposeHandle(&ptr);
+		p_InitScriptLine = NULL;
 		MaxRul = 0;
 		MaxGram = 0;
 		N_err = 0;

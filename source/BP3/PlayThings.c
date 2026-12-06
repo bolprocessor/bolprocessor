@@ -90,14 +90,8 @@ int PlaySelection(int w, int all) {
 	//	if(ResetControllers) ResetMIDIControllers(NO,NO,YES);
 		}
 	if(InitThere == 1) FirstTime = TRUE;
-	if(InitThere == 2) {
-		if(!ScriptExecOn) {
-			CurrentDir = WindowParID[wScript];
-			CurrentVref = TheVRefNum[wScript];
-			}
-		check = 0; // This will create a script line
-	//	BPPrintMessage(0,odError,"InitThere = 2\n");
-		r = ExecScriptLine(NULL,wScript,check,TRUE,p_InitScriptLine,x,&x,&i,&i);
+	if(p_InitScriptLine != NULL) { // 2026-12-05 All instructions of INIT:, also with a "Play" one (InitThere == 1) - by Claude
+		r = ExecInitScript(INIT_SETTINGS);
 		if(r != OK) goto END;
 		}
 	firstorigin = origin; p_a = NULL;

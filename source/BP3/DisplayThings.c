@@ -228,20 +228,17 @@ int DisplayGrammar(t_gram *p_gram,int wind,int producemode,int showweights,int f
 		}
 	for(i=1; i < MAXPARAMCTRL; i++) shownctrlval[i] = FALSE;
 	splitmem = SplitVariables;
-	if(InitThere > 0) {
+	// 2026-12-05 INIT: may hold several instructions, one per line, and a "Play" one - by Claude
+	if(!for_trace && (InitThere == 1 || p_InitScriptLine != NULL)) {
 		Print(wind,InitToken);
-		Print(wind," ");
-		}
-	switch(InitThere) {
-		case 1:
+		Print(wind,"\n");
+		if(InitThere == 1) {
 			my_sprintf(Message,"%s  ",*(p_ScriptLabelPart(85,0)));
-			if(!for_trace) Print(wind,Message);
-			if(!for_trace) PrintArg(FALSE,FALSE,0,FALSE,0,0,stdout,wind,pp_Scrap,&p_Initbuff);
-			if(!for_trace) Print(wind,"\n");
-			break;
-		case 2:
-			if(!for_trace && p_InitScriptLine != NULL) Println(wind,(*p_InitScriptLine));
-			break;
+			Print(wind,Message);
+			PrintArg(FALSE,FALSE,0,FALSE,0,0,stdout,wind,pp_Scrap,&p_Initbuff);
+			Print(wind,"\n");
+			}
+		if(p_InitScriptLine != NULL) Println(wind,(*p_InitScriptLine));
 		}
 	for(igram=1; igram <= p_gram->number_gram; igram++) {
 		my_sprintf(Message,"\n------------- SUBGRAMMAR #%ld --------------\n",

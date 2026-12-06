@@ -1662,6 +1662,7 @@ Multiplies the tempo by 'x'
 Some "performance controls", "tools", and rule weights in a grammar, can be given arguments
     notated K1, K2, ... Kx.
 • These variables may be assigned fixed values (Kx = n) that are used in the grammar.
+• Their default value is 127.
 • In some cases, Kx can be set by an external MIDI device during the performance.
     (See "Interactive mode").
 ### MIDI fade-out

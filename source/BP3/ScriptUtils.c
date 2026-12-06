@@ -1903,6 +1903,25 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			MuteOnKey = (*(ScriptLine.intarg))[0];
 			MuteOnChan = (*(ScriptLine.intarg))[1];
 			break;
+		case 195:	// Set parameter _Kx_ = _int_ (2026-12-05, by Claude)
+			// In the INIT: section of a grammar (check == 2), the value becomes the initial value of Kx at the end of the compilation,
+			// replacing that of '<Kx=y>' (CompileGrammar()). Executed (e.g. _script() in an item), it sets the initial value,
+			// which Ctrlinit() gives to the rules at the next item, and the current value unless Kx is controlled by MIDI input.
+			if(wind == wGlossary) return(MISSED);
+			i = (*(ScriptLine.intarg))[0];
+			k = (*(ScriptLine.intarg))[1];
+			if(k < 0) {
+				BPPrintMessage(0,odError,"=> 'Set parameter K%d = %d': a negative value is not allowed\n",i,k);
+				return(MISSED);
+				}
+			if(check == 2) {
+				ParamInitScript[i] = k;
+				return(OK);
+				}
+			if(check) return(OK);
+			ParamInit[i] = k;
+			if(ParamChan[i] == -1) ParamValue[i] = k;
+			break;
 		case 194:	// IN Synchronize start ON-OFF "note" channel "1..16" (2026-12-04): the key turns "Synchronize start" on or off (ChangeStatus())
 			if(wind == wGlossary) return(MISSED);
 			if(check) return(OK);
