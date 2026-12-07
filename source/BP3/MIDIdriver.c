@@ -62,6 +62,9 @@ int trace_messages = 0;
 		OSStatus result;
 		// Check if the endpoint is offline
 		result = MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyOffline, &offline);
+		// 2026-12-07: virtual endpoints created by programs (e.g. "FluidSynth virtual port") have no "offline" property,
+		// so they were refused with an error. They exist only while their program runs, hence are online.
+		if(result == kMIDIUnknownProperty) return(true);
 		if(result != noErr) {
 			BPPrintMessage(0,odError,"=> Error getting MIDIObjectGetIntegerProperty\n");
 			return(false);
