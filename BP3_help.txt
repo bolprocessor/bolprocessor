@@ -1,5 +1,5 @@
 // This is the help file of Bol Processor.
-// This version still includes features from BP2 that haven't been implemented in BP3.
+// More details on this page: https://bolprocessor.org/bol-processor-syntax
 ### What style of music is BP3 dealing with?
 • BP3 is not designed for a particular musical style. It stemmed out of formalizing
     music representation and composition tasks in the context of non-Western music, notably
@@ -29,27 +29,22 @@
     physical timings.
 3) The sound level, a flow of MIDI messages sent in real time to a MIDI device, a MIDI
     file or a Csound score.
-• Output options are set in the "Settings" window.  If "Display items" is checked then
-    musical items are first displayed as text scores.  This is not recommended for long items.
-    If "Show graphics" is checked then graphic scores are displayed while items are played on the
-    MIDI output.  If none is checked then items are played directly, but for each item the option
-    is given to display the text score.
-• A text score may be displayed in graphic and played on the MIDI output: select the text and do
-    "Play selection" in the "Action" menu.
+• Output options are set in the settings file ('-se') of the project.  If "Display final score"
+    is checked then musical items are displayed as text scores.  This is not recommended for long
+    items.  If "Show graphics" is checked then graphic scores (object graph or pianoroll) are
+    displayed.
+• The output format (real-time MIDI, MIDI file, Csound score, etc.) is chosen on the page of the
+    grammar or data.
 ### How does the input of BP3 look like?
-• A score in text format may be selected and played on the MIDI output: select "Play selection"
-    in the "Action" menu.  Try it for example on "C5 C5 C5 D5 E5_ D5_ C5 E5 D5 D5 C5_ _ _".
-• Examples of (less trivial) text format scores are stored in '-da' files that may be loaded to
-    the "Data" window.  There are more examples in the enclosed data-base "TryAppleEvents.fm"
-    which may be opened under Claris FileMaker Pro.
+• A score in text format is written in a data project ('-da' file) and played with the PLAY
+    buttons of its page.  Try it for example on "C5 C5 C5 D5 E5_ D5_ C5 E5 D5 D5 C5_ _ _".
+• Examples of (less trivial) text format scores are stored in the '-da' files of the 'ctests'
+    folder.
 • A grammar is the formal description of a process producing musical text scores which BP3 is able
-    to play on its MIDI output.  Load for instance '-gr.Mozart' in the "Grammar" window, then
-    type command-R or select "Produce items" in the "Action" window.
-• A script is a sequence of meta-instructions performing all operations automatically in BP2 or BP3.
-    Scripts are discussed in the initial part ("QuickStart") of the old document:
-    https://bolprocessor.org/misc/docs/
-• MIDI files type 0, 1 or 2 can be imported to create "sound-object prototypes".
-• Csound scores can be imported to create "sound-object prototypes".
+    to play.  Open for instance '-gr.Mozart' and click PRODUCE ITEM(S).
+• A script ('+sc' file) is a sequence of instructions performing operations automatically.
+• MIDI files and MusicXML scores can be imported to data projects.
+• MIDI files and Csound scores can be imported to create "sound-object prototypes".
 • BP3 responds to input MIDI messages.  See "Interactive mode" and https://bolprocessor.org/real-time-midi/
 ### Interactive mode
 Read https://bolprocessor.org/real-time-midi/
@@ -101,8 +96,7 @@ A structure of "sound-objects" represented as a "polymetric expression".
 • BP3 uses the same algorithm to deal with polymetric expressions and with "period notation".
 • A polymetric expression can contain another polymetric expression, including expressions in
     "period notation".
-    Try to play: {C4 D4 E4,{G3,C3} E3} for instance [with "English convention" checked
-        in the 'Misc' menu].
+    Try to play: {C4 D4 E4,{G3,C3} E3} for instance, in the English note convention.
 • Many commented examples will be found in "-da.checkPoly".
 • Read https://bolprocessor.org/polymetric-structure/
 ### Structural markers
@@ -157,7 +151,7 @@ A structure of "sound-objects" represented as a "polymetric expression".
 See "Terminal alphabet"
 ### Terminal alphabet
 • A 'vocabulary' of arbitrary words (terminal symbols) designating "sound-objects".
-• Each word is defined in the 'alphabet' window saved as '-al.filename'.
+• Each word is defined in an alphabet file '-al.filename'.
 • A terminal symbol may also be defined at "compile time" if it appears between
     single quotes in the grammar, or if it is used in an out-time "sound-object":
         <<iAmAnOutTimeSoundObject>>.
@@ -171,8 +165,8 @@ See "Terminal alphabet"
     in grammars.
 • You may define relations (homomorphisms) in a given alphabet.  See: "homomorphism".
 • Terminal symbols are mapped to "sound-object prototypes" thanks to the information
-    contained in "-mi.filename".  The name of this file should be inserted on top of the
-    'alphabet' window.
+    contained in "-so.filename".  The name of this file should be inserted on top of the
+    grammar, data or alphabet.
 • BP3 also recognizes predefined terminal symbols called "simple notes".
 • Related topics: "Variables", "sound-objects".
 ### Empty strings
@@ -236,12 +230,10 @@ These are predefined terminal symbols mapped to predefined "sound-objects"
     they can be truncated or covered by neighbouring "sound-objects".  Their "pre-roll" and
     "post-roll" settings are nil.
 • The conventional 440Hz tone may be written 'A4', 'la3' or 'dha4', depending on the
-    note convention set in the 'Misc' menu, and the one in the "Tuning" dialog.
+    note convention set in the settings of the project.
+• Usually, key 60 is assigned to C4 (do3 in French, sa4 in Indian). This key and the
+    frequency of A4 (diapason) are set in the settings.
 • See: "English convention", "French convention", "Indian convention","Key numbers".
-### Tuning dialog
-This dialog makes it possible to modify the MIDI keyboard mapping and diapason
-    reference used by Csound.
-• Usually, key 60 is assigned to C4 (do3 in French, sa4 in Indian)
 ### Relocatable sound-object
 A "sound-object" that may be relocated by the "time-setting algorithm".
 ### Sound objects
@@ -344,7 +336,7 @@ X --> a /myflag = 3/   assigns 3 to 'myflag'.
 /myflag +3/ X --> a   checks that 'myflag' is positive, and if so, makes the rule
     candidate.  When the rule is fired, the value of 'myflag' is incremented by 3 units.
 /myflag -5/ X --> a   checks that 'myflag' is positive, and if so, makes the rule
-    candidate.  When the rule is fired, the value of 'myflag' is incremented by 5 units.
+    candidate.  When the rule is fired, the value of 'myflag' is decremented by 5 units.
 /myflag = 3/ X --> a   checks that 'myflag' is equal to 3, and if so, makes the rule
     candidate.
 /myflag ≠ 3/ X --> a   checks that 'myflag' is unequal to 3, and if so, makes the rule
@@ -411,7 +403,7 @@ A "subgrammar" in which the candidate rule is selected for the (1) leftmost and 
 • If several rules are candidate the uppermost one is selected. There is no random choice.
 ### Glossary
 • A glossary is a special "subgrammar" that is applied to the "work string" just before
-    it is played or displayed on the graphic window.  A convenient
+    it is played or displayed in the graphics.  A convenient
     use of glossary is to define instructions that are particular to the sound system.
 • For instance, -gl.GeneralMIDI contains the code needed to select sound 'patches' on
     any synthesizer in the "General MIDI" standard.
@@ -422,22 +414,32 @@ A "subgrammar" in which the candidate rule is selected for the (1) leftmost and 
     optionally preceded by a label "[n]". A definition may use other variables of the glossary,
     but not itself. A line "Note convention = ..." applies to the definitions that follow it.
 • The item produced by a grammar keeps the variables: they are only replaced when it is played.
-### TEMPLATES: [Subgrammar type]
-A list of 'templates' used by a true BP grammar. See reference manual.
-### REC
-Starts/stops recording actions as a script (in the script window).
+### TEMPLATES: [Grammar section]
+A list of 'templates' used by a true BP grammar, at the bottom of the grammar.
+• It is created by "Produce templates" and used for analysing items.
+• Related topic: "TEM"
+### TEM [Subgrammar type]
+A "subgrammar" type used for templates, in analysis.
+### INIT: [Grammar section]
+Script instructions executed before the production starts, written on top of a grammar
+    after the file names.
+• A line "INIT:" alone starts a section with one instruction per line, ending at the first
+    line of the grammar itself (a "subgrammar type", a line starting with '_', '-' or 'gram#',
+    or a rule). A single instruction may be written on the same line: "INIT: MIDI program 10".
+• "Set parameter K1 = 20" sets the initial value of parameter K1, overriding <K1=...> in rules.
+• Instructions sending MIDI messages are sent at the start of the first item.
+• Read https://bolprocessor.org/bol-processor-syntax/#init-section
 ### _randomize [Grammar procedure]
 A "grammar procedure" or a "tool".
 • On top of a "subgrammar", it picks up an arbitrary seed for the sequence of random numbers
 	so that all subsequent random choices become unpredictable.
-	This is equivalent to clicking the "New seed" button in the "Random sequence" dialog,
-	or calling "Randomize" in a script.
+	This is equivalent to calling "Randomize" in a script.
 • If "_randomize" is found in an item being played, the sequence of random numbers is
     shifted to an arbitrary position, causing unpredictable choices to occur in "_rndseq",
     "_rndtime", etc.
 • The effect of "_randomize" is cancelled by "_srand".
 • Related topics: "_srand", "Randomize", "Reset random sequence", "Set random seed",
-    "New seed".
+    "Seed for randomization".
 ### _goto(igram,irul) [Grammar procedure]
 This procedure is found in the right argument of a rule.
 • _goto(igram,irul) will cause BP3 to jump to "subgrammar" igram, rule irul, when the rule
@@ -460,7 +462,8 @@ This procedure is found in the right argument of a rule.
     that may be assigned a fixed value (Kx = n) and/or controlled in real time by an
     external MIDI device.
 ### _stop [Grammar procedure]
-When encountered in "production", forces production to pause
+When encountered in "production", forces production to pause (BP2 only).
+• BP3 ignores it and goes on with the production.
 ### _printOn [Grammar procedure]
 When encountered in "production", starts the display of various stages of the "work string"
     in the "Trace" window
@@ -469,9 +472,9 @@ Cancels the effect of "_printOn"
 ### _print [Grammar procedure]
 When encountered in "production", displays the "work string" in the "Trace" window
 ### _stepOn [Grammar procedure]
-When encountered in "production", starts the "step-by-step" mode
+When encountered in "production", starts the "step-by-step" mode (BP2 only: ignored by BP3)
 ### _stepOff [Grammar procedure]
-Cancels the effect of "_stepOn".
+Cancels the effect of "_stepOn" (BP2 only: ignored by BP3).
 ### _traceOn [Grammar procedure]
 When encountered in "production", starts displaying various stages of the "work string"
 and traces of all applied rules
@@ -479,7 +482,9 @@ and traces of all applied rules
 Cancels the effect of "_traceOn".
 ### _destru [Grammar procedure]
 When encountered in "production", destroys the structure of the "work string", notably
-    removing parentheses indicating repetitions
+    removing parentheses indicating repetitions (masters and slaves) and '+' markers.
+• It is written on top of a "subgrammar", on its own line below the "subgrammar type"
+    (see '-gr.tryDESTRU'). It is not accepted in a rule.
 ### _mm(x) [Grammar procedure]
 Sets up the metronome to the 'x' value (in beats per minute)
 • This is also a "performance control"
@@ -499,14 +504,7 @@ Sets the random generator's seed to 'x' and resets the random sequence.
     Sequences of random choices depend on machines, system versions, BP3 versions,
     and the grammar itself.
 • Related topics: "_randomize", "Randomize", "Reset random sequence", "Set random seed",
-    "New seed".
-### OFF (quantization)
-Cancels the effect of ON (quantization).
-### ON (quantization)
-When checked, BP3 will use the quantization setting (in milliseconds) to simplify
-    tables containing "sound-object" structures (the phase diagram, see manual).
-• The result is a saving of memory space and "computation" time making it possible to
-    compute very complex items.
+    "Seed for randomization".
 ### _capture(x) [Performance control]
 In real-time MIDI, if Interactive mode is on, _capture(x) sets the machine to record incoming MIDI events and store them in a "capture" file. Parameter 'x' (range 1 to 127) is an arbitrary flag indicating the source. The command _capture(0) ends the capture.
 Read explanations: https://bolprocessor.org/capture-midi-input/
@@ -516,7 +514,7 @@ The script line will be executed at "performance time".
 Read https://bolprocessor.org/check-midi-microtonality/
 If microtonal scales have been defined in the ‘-to’ Tonality resource file, they can be selected as follows:
 • By default, a 12-tone equal-tempered scale is used.
-• "name" is the label of the scale, by default "scale_1", "scale_2" etc. (no space)
+• "name" is the label of the scale, by default "scale_1", "scale_2" etc. It may contain spaces: _scale(just intonation,0)
 • "blockkey" specifies the key of the note whose frequency should always match equal-temperament. For instance, if blockkey = 69 then 'A4' will stick to diapason (A4 frequency). Default value of 'blockkey' is stored in the settings.
 • If blockkey is 0 in a _scale() statement, it is set to its value found in the settings, or by default 60.
 • In a _scale() statement, blockkey may be specified as a note, e.g. 'G4', instead of a key number. Beware of using the same note convention as in the grammar...
@@ -544,37 +542,18 @@ Displays selected "polymetric structure" as interpreted by BP3.
         [Rescaled, "dilation ratio" = 2] /2 {a b, /3 c d e}
                                          /3 {a_ _ b_ _,c_ d _ e_}
 • This is also a script command.
-### Show periods
-Rewrites the selection taking into account the "section header".
-### Section headers
-If a, b, c are sound objects, a sequence may be notated:
-    3+4+2/4 abbabccabcca /3 abcccbaab /1 bbb
-• Expression "3+4+2", called the "section header", means that sections of the meter
-    contain 3, 4 and 2 beats.
-• The musical example starts at speed 4, goes on at speed 3 and ends up at speed 1.
-• If "Show periods" is applied to this item, the new display will be:
-    abba.bcca.bcca.¬
-    abc.ccb.aab.b.¬
-    b.b
-• Thus, periods indicate beat delimitations and line breaks '¬' sections.
-• Note that there must be a period before a line break, otherwise the last beat would be
-    merged with the first one of the next line.
-• The old notation "3/4/2/4 abbabccabcca /3 abcccbaab /1 bbb" is no more valid.
 ### Italian/Spanish/French convention
 Use Italian/Spanish/French names of notes: dob, do, do#, reb, re, re#, mib, mi, mi#, fab, fa, fa#, solb,
     sol, sol#, lab, la, la#, sib, si, si# and octave numbers such that la3 = 440 Hz.
-• Related topic: "Tuning"
 ### English convention
 Use English names of notes: Cb, C, C#, Db, D, D#, Eb, E, E#, Fb, F, F#, Gb, G,
     G#, Ab, A, A#, Bb, B, B# and octave numbers such that A4 = 440 Hz
-• Related topic: "Tuning"
 ### Indian convention
-Use (modified) Indian names of notes: sab, sa, sa#, reb, re, re#, gab, ga, ga#, mab, ma, ma#, pab,
-pa, pa#, dhab, dha, dha#, nib, ni, ni# and octave numbers such that dha4 = 440 Hz.
-• Related topic: "Tuning"
+Use (modified) Indian names of notes: sa, rek, re, gak, ga, ma, ma#, pa, dhak, dha, nik, ni,
+    also sak, sa#, re#, mak, ga#, pak, pa#, dha#, ni#, and octave numbers such that dha4 = 440 Hz.
+• Flats are written with 'k' (komal): 'rek' is a semitone below 're'.
 ### Key numbers
 Use MIDI key numbers to represent notes, for example 'key#60' is middle C.
-• Related topic: "Tuning"
 ### Note conventions
 Conventions used for writing "simple notes".
 • Related topics:
@@ -582,7 +561,6 @@ Conventions used for writing "simple notes".
     "Note convention = Italian/Spanish/French"
     "Note convention = Indian"
     "Note convention = key numbers"
-    "Tuning"
 ### Quantization «long» milliseconds
 The minimum significant duration. It is convenient to set quantization to the largest
     acceptable value in order to save "computation" time and space.
@@ -593,7 +571,7 @@ Cancels the effect of "Quantize ON".
 See "Quantization".
 ### Reset random sequence
 Reseeds the random number generator with the value specified by "Set random seed"
-• Related topics: "_srand", "_randomize", "Randomize", "Set random seed", "New seed".
+• Related topics: "_srand", "_randomize", "Randomize", "Set random seed", "Seed for randomization".
 ### _smooth
 • Related topic: "Smooth time"
 ### Smooth time
@@ -609,17 +587,16 @@ Sets time to striated.
     "sound-objects" may be placed.
 • Related topic: "Smooth time"
 ### Wait for «key stroke or MIDI event»
-To define the wait event, the easiest is to check 'REC' in the script window,
-    then click 'WAIT FOR:'.
+A script instruction, used for instance in "_script()".
 • Examples of correct syntax:
     Wait for Eb4 channel 1 -- waiting for a NoteOn on the MIDI input, key E flat,
         octave 4, channel 1
     Wait for mib3 channel 1 -- identical to the third one, in Italian/Spanish/French convention
-    Wait for space -- waiting for the space bar to be depressed (not with BP3)
+    Wait for space -- waiting for the space bar to be pressed, or the SPACE button clicked
     Wait for Start -- waiting for a 'Start' MIDI message
     Wait for Continue -- waiting for a 'Continue' MIDI message
     Wait for Stop -- waiting for a 'Stop' MIDI message
-• Clicking the mouse exits any the wait loop.
+• The STOP button ends any wait.
 ### Split terminal symbols
 When checked, inserts spaces between terminal symbols in items produced by the grammar.
 ### Split |variables|
@@ -705,7 +682,7 @@ _step(param) indicates that "Performance parameter" 'param' varies stepwise.
 • Related topics: "_fixed", "_cont", "_value", "Performance parameter".
 ### _cont [Performance control]
 _cont(param) indicates that "Performance parameter" 'param' varies continuously.
-• The default setting for any performance parameter is stepwise.
+• The default setting for any performance parameter is fixed (see "_fixed").
 • Related topics: "_fixed", "_step", "_value", "Performance parameter".
 ### _value [Performance control]
 _value(param,x) assigns numeric value 'x' to "Performance parameter" 'param'.
@@ -722,7 +699,7 @@ Up to 256 parameters with arbitrary names may be handled by BP3 apart from the
 • These parameters have no effect on the MIDI output.  A parameter is used by a Csound
     instrument if its name is found as a "Parameter name" in the Csound instrument
     description.
-    (See "Csound instruments" in the "Ouput" menu and click the "MORE…" button)
+    (See the page of the '-cs' "Csound instrument file")
 • If a sequence of sound-objects or simple notes is preceded with '_cont(param)',
     the parameter 'param' will be interpolated as explained in
     "Continuous performance control".  In this case, it advisable to use two
@@ -824,7 +801,7 @@ Sets the rate of continuous change of panoramic controller to x samples per seco
 Controls volume on the current channel (range 0 to 127). The default controller is MIDI
     controller #7 and may be changed by _volumecontrol(). Default value is 90 (as per General
     MIDI specs).
-• If button "Reset controllers" is checked on the "Settings" dialog, volumes on
+• If button "Reset controllers" is checked on the settings of the project, volumes on
     all channels are reset to default value once an item has been played.
 • Range of x is 0..127
 • The argument may also be Kx.  See "variable arguments".  In this case it may be
@@ -832,7 +809,7 @@ Controls volume on the current channel (range 0 to 127). The default controller 
 ### _pan(x) [Performance control]
 Controls panoramic on the current channel (range 0 to 127). The default controller is
     MIDI controller #10 and may be changed by _pancontrol(). Default value is 64.
-• If button "Reset controllers" is checked on the "Settings" dialog, panoramics on
+• If button "Reset controllers" is checked on the settings of the project, panoramics on
     all channels are reset to default value once an item has been played.
 • Range of x is 0..127
 • The argument may also be Kx.  See "variable arguments".  In this case it may be
@@ -851,12 +828,7 @@ Informs BP3 that MIDI controller x controls the volume (on the current channel).
 ### _pancontrol(x) [Current channel]  [Performance control]
 informs BP3 that MIDI controller x controls the panoramic (on the current channel).
 • Default value is 10, in agreement with "General MIDI" specs.
-### Wait for:
-When in RECording script mode, this allows you to enter a script line
-    "Wait for «key stroke or MIDI event»" interactively.
-### Execute
-Execute the script displayed in the script window, if any.
-### Reset controllers [Settings dialog]
+### Reset controllers [Settings]
 Resets switches, pitch benders, modulation, channel pressure, panoramic and volume
     on all channels once an item has been played. This option is recommended although it may
     be time consuming.
@@ -882,33 +854,26 @@ When SUB "subgrammars" are used, allows BP3 to play items produced after each su
 Produces all items generated by grammar.
 ### Display production
 Displays all steps of the "production" in the "Trace" window.
-### Step-by-step produce
-Displays all steps of the "production" in the "Trace" window, and allows BP3 to pause.
-### Step subgrammars
-Allows BP3 to pause each time a "subgrammar" has been used entirely in "production".
 ### Trace production
 Displays all steps of the "production" in the "Trace" window along with decisions
     taken while producing an item.
-### Choose candidate rule
-Allows user to produce items by choosing candidate rules manually.
 ### Display items
-Allows the display of item(s) produced by the grammar. This option should be OFF if
+Allows the display of item(s) produced by the grammar (setting "Display final score"). This option should be OFF if
     items are very complex.
 ### Show graphics
-Displays items on the graphics window before playing them on the MIDI output.
+Displays items as an object graph or a pianoroll.
 • This option should be OFF if items are very complex.
-### Use time limit
-Uses specified time limit, if any, to perform "computations".
 ### Computations
 Computation comprizes:
 • the "production" of an item by a grammar, or the interpretation
     of text selection as a musical item;
 • the expansion of the item as a "polymetric expression"
 • the "time-setting" of the expanded expression.
-### New seed (Random sequence)
-Creates an arbitrary new seed that will be used for random generation. This is the
-    'randomize' procedure used by programmers. The new seed will be displayed and may
-    be reused to produce exactly the same sequence (with exactly the same grammar).
+### Seed for randomization
+The seed used for random generation, set in the settings of the project.  With a positive
+    value, productions using the same grammar are identical.  With 0, a new seed is taken
+    each time, and it is displayed so that it may be reused to produce exactly the same
+    sequence (with exactly the same grammar).
 • This reseeding can be automated if the "_randomize" procedure is placed on top of
     a grammar.
 • Related topics: "_srand", "_randomize", "Randomize", "Reset random sequence",
@@ -927,15 +892,6 @@ These grammars can be used both in "production" and in analysis (parsing).
 Indicates the Csound generator used with function tables describing variations of this
     parameter.  GEN07 (linear interpolation) is assumed by default.  GEN08 (cubic spline)
     is another option.
-### Reset this object
-Deletes the displayed "sound-object prototype" and resets its properties to default.
-• To delete a sound-object prototype permanently, first reset it and save the '-mi'
-    file of "sound-object prototypes". Then delete it from the "alphabet window".
-### Play object alone
-Play the current "sound-object prototype" at the specified tempo.
-### Play sound-object
-Play the "sound-object prototype" currently displayed in the prototypes window at the
-tempo specified in that window.
 ### Play expression:
 Play item typed in the <any expression> field.
 ### MIDI sequence
@@ -944,19 +900,10 @@ events that is 'active'. If unchecked, it can mean either that there is no MIDI
 sequence in this "sound-object prototype" or that there is a sequence and it is 
 'inactive' (i.e. the prototype's MIDI events will not be played).  A warning is shown
 in the diagram of the prototype when it is inactive.
-### Sampled sound
-When checked, indicates that this "sound-object prototype" contains a sound file, 
-or part thereof.  (This feature is not yet implemented).
 ### Csound score
 When checked, indicates that this "sound-object prototype" contains a Csound score.
 To create or edit a Csound score for this object, click the "Csound" button.
-• Related topics: "Csound format", "Csound implementation", "Csound"
-### Csound scores / CSOUND file
-When checked, musical items that BP3 produces
-    are written as Csound scores.
 • Related topics: "Csound format", "Csound implementation"
-### (striated time)
-Decide to play expression in striated or smooth time. (See "Striated time")
 ### Striated object:  Tref =...
 This "sound-object prototype" is declared as 'striated', i.e. based on a
     metronome setting the period of which is Tref, and may be rescaled accordingly when
@@ -978,9 +925,6 @@ Adjust the duration of current "sound-object prototype" to the duration specifie
         = date of last event - date of first event - pre-roll + post-roll
 • Both MIDI and Csound events are modified.
 • Related topic: Adjust duration to...
-### Adjust velocities...
-Adjust velocities within specified range. Velocities 0 or velocities of NoteOff
-    messages are unchanged.
 ### Append AllNotesOff
 Append AllNotesOff message after the end of current "sound-object prototype".
 • This is done automatically by many MIDI keyboards.
@@ -988,15 +932,10 @@ Append AllNotesOff message after the end of current "sound-object prototype".
 Suppress all AllNotesOff messages from the insertion point or the beginning.
 ### Quantize NoteOn's...
 Adjust dates of NoteOn messages to match specified fraction of a beat. This does not
-    modify NoteOff's. (Use "Expand min. durations" for that)
-### Expand min. durations...
-Set minimum note durations to specified fraction of beat
+    modify NoteOff's.
 ### Suppress channel pressure
 Suppress all channel pressure (monophonic aftertouch) messages from the insertion point
     or the beginning.
-### Make monodic
-If two notes are overlapping, shorten the first one, and so on until object may be
-    performed on a single-voice patch.
 ### Suppress pitchbend
 Suppress all pitchbend messages from the insertion point or the beginning.
 ### Suppress key pressure
@@ -1114,24 +1053,15 @@ If unchecked, object will ignore all "_pan" controls.
 If unchecked, object will ignore all "_keymap" and "_keyxpand" controls.
 ### Accept velocity changes
 If unchecked, velocity in this sound-object cannot be modified.
-### Enter and find
-Enters text selection and looks for it in current window.
 ### Tempo markers
 These are numbers preceded with slashes explicitly indicating the 'speed' of a sequence
     of sound-objects, i.e. the number of sound objects performed in one tick of
-    the metronome.  In the beginning of a musical item, other numbers may indicate meter
-    sections.  See "Section headers".
+    the metronome.
 • Tempo markers are obsolete. Use "_tempo(x)" in replacement of "/x".
-### mm = <metronome value>
-This indicates the number of ticks per minute in the "Time base".
-### Transpose input notes:
-If checked, and if non zero value is specified, then all notes entered from the MIDI
-    keyboard are transposed accordingly.  For instance, if the transposition value is
-    -3 semitones, the C5 key will be transcribed as A4.
 ### Performance controls
-To display the list of currently implemented performance controls, select
-    "Pick tool or performance control" in the "Edit" menu.
-• Each control is documented on-line.  These controls are used for
+Performance controls start with '_', e.g. _vel(), _legato(), _transpose().
+• Each control is documented in this help file, and all of them are listed on
+    https://bolprocessor.org/reserved-words/  These controls are used for
     adding expressiveness to the performance (e.g. _legato, _volume, etc.) or changing
     MIDI parameters (e.g. _pitchbend) that are not mapped to specific "sound-objects".
 • Related topic: "Continuous performance control"
@@ -1151,56 +1081,11 @@ Each cycle of ticks may run at a speed different from the time base.
 When checked, prevents tick cycle from being heard.
 ### _rest
 See "Undetermined rests"
-### Set weights
-Sets all rule weights in the grammar to a specified value.
-### Learn weights (BP2 only)
-If the grammar is a "true BP grammar", it is possible to derive rule weights from a set of
-    examples, i.e. a set of musical items that could have been produced by the grammar.
-• The result is a grammar that produces musical items very close to the ones used for the
-    learning process.
-• Before learning weights it is advised to save the current ones. See "Save weights".
-• Load the examples to the "Data" window and select them, then click "Learn weights".
-• The weight of each rule will be incremented by the number of times it has been used during the
-    parsing of the sample set.
-• At the end of parsing the option is given to add infered weights to current weights, or replace
-    current weights with infered weights. The first option is used when several sample sets are
-    needed for learning weights.  The second option prompts confirmations: "Keep infered weights
-    in current grammar?" and "Update grammar with new weights?".
-• Related topics:
-"Load weights"
-"Set weights"
-"Save weights"
-### Show weights (BP2 only)
-Displays the grammar with the current values of its rule weights. This is useful when the production
-    of items changes rule weights.
-### Load weights (BP2 only)
-Changes weights in a grammar according to values previously saved in a '-wg' file. In many cases
-    a warning is issued saying that the grammar has been modified since its weights were saved,
-    because the weight file keeps a record of compilation time. Be careful not to load weights
-    obtained in a grammar with a different arrangement of rules, otherwise BP2 may crash…
-• Related topics:
-"Save weights"
-"Set weights"
-"Learn weights"
-### Save weights (BP2 only)
-Saves the weights of rules in the current grammar to a '-wg' weight file.
-• Related topics:
-"Load weights"
-"Set weights"
-"Learn weights"
-### Load decisions (BP2 only)
-When producing items step by step in the "Choose candidate rule" mode, it is possible to load
-    decisions taken previously from a decision file.
-• Related topic: "Save decisions"
-### Save decisions (BP2 only)
-When producing items step by step in the "Choose candidate rule" mode, it is possible to save
-    the decisions taken so far to a decision file.
-• Related topic: "Load decisions"
-### Check variables
-If a grammar is loaded and compiled, it lists the variables found by the compiler and
-indicates:
-• unreachable variables (that can't be generated by the grammar)
-• undefined variables (that can't be rewritten by any rule in the grammar)
+### Learn weights
+Rule weights of a grammar can be learnt from examples: a set of items that could have been
+    produced by the grammar, parsed by it.  Use the LEARN weights button of the grammar page.
+• Weights are saved to a '-wg' file named on top of the grammar.
+• Read https://bolprocessor.org/learning-rule-weights/
 ### Pre-roll
 Delay between the first event (MIDI message or Csound event) of a "sound-object" and the
     beginning of its time-span interval.
@@ -1317,21 +1202,20 @@ If a NoteOn must be sent while the same key of the same channel is already activ
 • Related topic: "Don't strike again NoteOn's"
 ### Csound implementation
 • Csound is a 100% software environment for the design and transformation of digitized
-    sounds.  It runs on most platforms, including MacOS 9 & X, Linux, and Windows.
+    sounds.  It runs on MacOS, Linux and Windows.
     Csound is "free software" (open source) distributed under the GNU LGPL license.
 • To download Csound, follow instructions on the https://bolprocessor.org/check-bp3/ page
 • BP3 produces Csound scores in the same way it produces MIDI files or real-time MIDI:
-    the "CSOUND file" option may be selected in the "Output" menu and is saved with 
-    the options of the current project or data.
+    the "Csound score" output format is selected on the page of the grammar or data, or
+    "Real-time Csound" to play it at once.
 • Once the option has been selected you may produce a Csound score for each musical item
     produced by a grammar or played from its text representation (a BP3 "score").  Items
     may be played on real-time MIDI, saved to Csound scores, to MIDI files, or any
     combination of these.
 • If the musical item contains simple notes or sound-objects defined as streams of MIDI
     messages, BP3 converts the stream to a sequence of Csound events, using the
-    specifications of Csound instruments defined in a "Csound instrument file".  This file
-    can be created and edited in the "Csound instruments" dialog accessible from the
-    "Devices" menu.  Csound instrument specifications should contain data that is
+    specifications of Csound instruments defined in a "Csound instrument file" ('-cs').
+    This file is named on top of the grammar or data, and edited on its own page.  Csound instrument specifications should contain data that is
     consistent with the "orchestra" file that will be invoked by Csound when compiling
     the score produced by BP3.
 • If no "Csound instrument file" is loaded, BP3 uses a default instrument which has only
@@ -1369,7 +1253,7 @@ In this representation, pitch is represented in cycles per second (Hertz).
 • For example, the following mapping is used:
 C5 = 523.25   D5 = 587.33   E5 = 659.26   F5 = 698.46   G5 = 783.99
 A5 =  880.00  B5 = 987.77
-• These values depend on the settings of the diapason in the "Tuning dialog".
+• These values depend on the diapason (A4 frequency) set in the settings.
 ### Pitchbend arguments:
 Boxes contain the indexes of arguments sending pitchbend information to this
     Csound instrument.
@@ -1380,11 +1264,6 @@ Boxes contain the indexes of arguments sending pitchbend information to this
 • The rightmost box (optional) is the argument which may refer to a function table
     for continuous variations.
 • If this instrument does not use pitchbend leave boxes empty.
-### Pitchbender range (cents) +/-
-This box contains the range (in cents) of the pitchbend used in MIDI format, which
-    may have been specified in the data or grammar with "_pitchrange(x)".
-• This information may be needed by BP3 for a correct remapping of pitchbend values
-    from MIDI to Csound.
 ### Volume arguments:
 Boxes contain the indexes of arguments sending volume information to this
     Csound instrument.
@@ -1488,18 +1367,18 @@ This is the index of the argument used in a Csound event to pass on the index of
 • Related topic: "Step performance control"
 ### Step performance control
 • By default, all MIDI controls are modified only when explicit values are assigned
-    to them by the BP3 score.  For instance, the following score assigns different
-    modulation values to notes B4, C5 and D5:
+    to them by the BP3 score.  For instance, in
+        A4 _mod(2000) B4 C5 _mod(9000) D5
+    notes B4 and C5 get modulation 2000, and D5 gets 9000.
+• After "_modstep", values between two assigned values are interpolated note by note:
         _modstep A4 _mod(2000) B4 C5 _mod(9000) D5
-    Replacing "_modstep" (which is optional here) with "_modcont" would
-    cause continuous changes of modulation at the rate of 50 messages per second.
+    gives modulation 2000 to B4, 5500 to C5 and 9000 to D5.
+• Replacing "_modstep" with "_modcont" would cause continuous changes of modulation
+    at the rate of 50 messages per second.
+• "_modfixed" returns to the default behaviour.
 • In this example it is advisable to check "Reset controllers" since the final value
     (9000) is not the same as the initial one (0).
 • Related topic: "Continuous performance control"
-### Store all items to same file
-If checked, all musical items are stored to the same MIDI or Csound score file.
-### Change name
-Click this button to close the current MIDI or Csound score file and create a new one.
 ### MIDI file format
 BP3 supports three MIDI file formats: types 0, 1 and 2.  Here are tips for choosing
     an output format:
@@ -1531,30 +1410,13 @@ Define or change a '-cs' "Csound instrument file" attached to these "sound-objec
 • This file contains a description of "Csound instruments" used to convert sound-objects
     to Csound scores, or to produce Csound scores from musical items containing
     "sound-objects" and/or "simple notes".
-• The file is accessed in the "Csound instruments" dialog of the "Output" menu.
+• Its name '-cs.filename' is written on top of the grammar or data.
 • This description must be consistent with the Csound orchestra file used to
     play items produced by BP3.  This consistency is not checked by the present
     version.
 • "Sound-object prototypes" may contain a Csound score that must relate to these
     Csound instruments.
 • Related topics: "Csound implementation", "Csound format"
-### Period (cyclic object) / strike mode
-Displays the dialog for setting these parameters.
-• Related topics:
-"Cyclic sound-objects"
-"Strike again NoteOn's"
-"Don't strike again NoteOn's"
-### Continuity / pre-postroll
-Displays the dialog for setting these parameters.
-• Related topics:
-"Don't force", "Force", "Allow gap"
-"Post-roll", "Pre-roll"
-### Cover / truncate / break tempo
-Displays the dialog for setting these parameters.
-• Related topics:
-"Cover at will", "Never cover"
-"Truncate at will", "Never truncate"
-"Break at will", "Never break after this object"
 ### Csound file format
 Csound scores are text files saved as Unicode UTF8.
 ### ADDval
@@ -1654,6 +1516,16 @@ i.e. the same as  _keyxpand(C4,-2) B3 C4 _keyxpand(C4,2) {D4 E4}.
 • See '-gr.tryKeyXpand' for typical examples, and read:
 https://bolprocessor.org/serial-tools/
 • Related topic: "_keymap"
+### _mapstep [Performance control]
+Mappings set by successive "_keymap" statements are interpolated note by note between two
+    specified mappings.
+• See '-gr.tryKeyMap'
+### _mapcont [Performance control]
+Mappings set by successive "_keymap" statements are interpolated continuously, also inside
+    "sound-objects" accepting key changes.
+• See '-gr.tryKeyMap'
+### _mapfixed [Performance control]
+Cancels the effect of "_mapcont" or "_mapstep".
 ### _tempo(x) [Performance control]
 Multiplies the tempo by 'x'
 • The argument may be a floating-point number or an integer ratio.
