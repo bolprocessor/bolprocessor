@@ -252,7 +252,7 @@ See the reference manual and publications.
 These contain information about "sound-objects" bearing the same name: the list of
 elementary events, and metric and topologic properties used by the "time-setting algorithm".
 • Elementary events may be MIDI events, Csound events, or both.
-• Read https://bolprocessor.org/check-bp3/#sound-object-prototypes
+• Read https://bolprocessor.org/check-bp3/#soundobject-prototypes
 ### Time-setting algorithm
 An algorithm used by BP3 to calculate the timings of elementary events (e.g.
    MIDI or Csound events) in a musical item. It takes into account the properties of
@@ -629,7 +629,7 @@ Sets current Csound instrument to x.
 Sets current part of code to x.
 • A part is generally sent to specific MIDI instrument(s), as instructed by the MIDI output filters on the interface.
 • Range of x is 1..12
-• Read https://bolprocessor.org/real-time-midi/#the-_part-command
+• Read https://bolprocessor.org/real-time-midi/#the-part-command
 ### _vel(x) [Performance control]
 Sets velocity of following "sound-object" to x.
 • Range of x is 0..127
