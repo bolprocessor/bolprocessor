@@ -1,4 +1,4 @@
-// This is the help file of Bol Processor.
+=// This is the help file of Bol Processor.
 // More details on this page: https://bolprocessor.org/bol-processor-syntax
 ### What style of music is BP3 dealing with?
 • BP3 is not designed for a particular musical style. It stemmed out of formalizing
@@ -358,7 +358,7 @@ X --> a /myflag = 3/   assigns 3 to 'myflag'.
     X -->    a   /flag1 = K1/ /flag2 = flag1/
     /flag1 > K19/   X    -->    b
     /flag2 ≠ flag3/ X     -->    c
-• See for example '-gr.tryflag', '-gr.tryflag2', '-gr.tryflag3'
+• See for example '-gr.tryFlags', '-gr.tryflags2', '-gr.tryflags3'
 • Note: flag syntax is likely to evolve but it will remain consistent with this one.
 ### BP grammar
 See "true BP grammar"

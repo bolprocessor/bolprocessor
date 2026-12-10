@@ -420,7 +420,8 @@ int ComputeInGram(tokenbyte ***pp_a,t_gram *p_gram,int igram,int inrul,long *p_l
 			if(nb_candidates > 1) {
 				randomnumber = bp3_rand();
 				int total = (*p_totwght)[nb_candidates - 1];
-				choice = (total + 1) * (randomnumber/((double)BP3_RAND_MAX));
+				// 2026-12-10: choice from 1 to total, so that each candidate gets as many values as its weight. Before, it went from 0 to total, and the first candidate got one more value than its weight: with weights 1, 1, 2 the rules were chosen 2:1:2 instead of 1:1:2 - fixed by Claude
+				choice = 1 + (long)(total * (randomnumber/((double)BP3_RAND_MAX + 1.)));
 				if(choice > total) choice = total; // Shouldn't happen, just for safety
 				if(trace_weights) BPPrintMessage(0,odInfo,"ComputeInGram(%d). choice = %ld nb_candidates =  %d (*p_totwght)[nb_candidates-1] = %ld, randomnumber = %ld BP3_RAND_MAX = %ld\n",igram,(long)choice,nb_candidates,(long)(*p_totwght)[nb_candidates-1],(long)randomnumber,(long)BP3_RAND_MAX);
 					UsedRandom = TRUE;
@@ -470,10 +471,12 @@ TRY2:
 			j = 0;
 			randomnumber = bp3_rand();
 			UsedRandom = TRUE;
-			irul = 1 + (subgram.number_rule - 1) * (randomnumber / ((double)BP3_RAND_MAX));
+			// 2026-12-10: rules 1 to number_rule with equal chances. Before, 1 + (number_rule - 1) * r / BP3_RAND_MAX reached the last rule only when r == BP3_RAND_MAX, so the last rule of an equal-weight RND subgrammar was almost never chosen - fixed by Claude
+			irul = 1 + (int)(subgram.number_rule * (randomnumber / ((double)BP3_RAND_MAX + 1.)));
+			if(irul > subgram.number_rule) irul = subgram.number_rule;
 			rule = (*(subgram.p_rule))[irul];
 			irep = 0;
-			if((rule.w == 0) || ((*p_pos)[j] = FindArg(pp_a,grtype,rule.p_leftarg,TRUE,p_length,meta,instan,rule,mode,time_end_compute)) == -1) {
+			if((rule.w == 0) || (mode == PROD && rule.operator == 2) || ((*p_pos)[j] = FindArg(pp_a,grtype,rule.p_leftarg,TRUE,p_length,meta,instan,rule,mode,time_end_compute)) == -1) {
 				try++;
 				if(CheckEmergency() != OK) return(ABORT);
 				goto TRY2;
@@ -1176,9 +1179,9 @@ int FindCandidateRules(tokenbyte ***pp_a,t_gram *p_gram,int startfrom,int igram,
 						}
 					if(s > 0) {
 						if((**h).operator != OFF) {
-							if((**h).paramcontrol == 1)
+							if((**h).paramcontrol == 1) // 2026-12-10: 'else' was missing, so a comparison with a K value, e.g. /flag1 > K19/, compared with 19 - fixed by Claude
 								value = ParamValue[(**h).refvalue];
-							if((**h).paramcontrol == 2)
+							else if((**h).paramcontrol == 2)
 								value = (*p_Flag)[(**h).refvalue];
 							else value = (**h).refvalue;
 							switch((**h).operator) {
@@ -1274,6 +1277,8 @@ int FindCandidateRules(tokenbyte ***pp_a,t_gram *p_gram,int startfrom,int igram,
 			}
 		if(mode == PROD || mode == TEMP) {
 			h = rule.p_leftflag;
+			// 2026-12-10: a rule with flag conditions disables the equal-weight shortcut of ComputeInGram() even when its conditions fail, since that shortcut (TRY2) picks rules at random without checking flags. Before, it was disabled only by a rule whose conditions passed, so in -gr.tryflags2 the conditions failing on 'S' left it on for the whole item, and rules 2 and 3 were applied whatever the flags - fixed by Claude
+			if(h != NULL) *p_equalweight = FALSE;
 			if(h != NULL) {
 				do {
 					s = (**h).x;
@@ -1284,9 +1289,9 @@ int FindCandidateRules(tokenbyte ***pp_a,t_gram *p_gram,int startfrom,int igram,
 						}
 					if(s > 0) {
 						if((**h).operator != OFF) {
-							if((**h).paramcontrol == 1)
+							if((**h).paramcontrol == 1) // 2026-12-10: 'else' was missing, so a comparison with a K value, e.g. /flag1 > K19/, compared with 19 - fixed by Claude
 								value = ParamValue[(**h).refvalue];
-							if((**h).paramcontrol == 2)
+							else if((**h).paramcontrol == 2)
 								value = (*p_Flag)[(**h).refvalue];
 							else value = (**h).refvalue;
 							switch((**h).operator) {

@@ -6,7 +6,7 @@ https://github.com/bolprocessor/bolprocessor/blob/graphics-for-BP3/BP3-changes.t
 Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
-2026-12-05 -> 2026-12-07 (version 3.8.1)
+2026-12-05 -> 2026-12-10 (version 3.8.1)
 Interactive processes (from BP2) have been implemented again, also in real-time Csound and SuperCollider:
 https://bolprocessor.org/interactions-in-midi-and-csound/
 https://bolprocessor.org/interactive-improvisation/
