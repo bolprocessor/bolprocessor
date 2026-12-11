@@ -621,6 +621,10 @@ INTERPRET:
 			return(OK);
 			}
 		if(c == ControlChange) {
+			// 2026-12-11 A controller assigned to a parameter ("IN Param Kx = controller #n channel c", "Control parameter") or to the tempo
+			// takes precedence over its usual meaning: controllers #1 (modulation), #7 (volume), #10 (panoramic) and #64-69 (switches)
+			// were handled below and never reached Ctrl_adjust(), so e.g. "IN Param K9 = controller #1 channel 1" had no effect - fixed by Claude
+			if(Interactive && Ctrl_adjust(e,c0,c1,c2) == OK) return(OK);
 			if(c1 == VolumeControl[c0-c+1]) {	// Volume
 				if(Jcontrol == -1) {
 			/*		my_sprintf(Message,"Volume = %ld channel %ld",(long)c2,

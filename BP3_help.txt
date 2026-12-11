@@ -1533,6 +1533,8 @@ Multiplies the tempo by 'x'
 • Each term of the ratio may also be a parameter Kx: _tempo(Kx), _tempo(Kx/n), _tempo(n/Kx)
     or _tempo(Kx/Ky), where n is an integer.  The values of the parameters (integers) are
     read when the item is played, and the tempo is kept as an exact ratio.
+    A parameter whose value is 0 (e.g. a MIDI button released) keeps the last value
+    it gave to the tempo.
     See "variable arguments".  A parameter may be given an initial value in the call, e.g.
     _tempo(K1=5/4) (K1 = 5, divided by 4) or _tempo(K1=6/K2=4), or with "Set parameter Kx = y"
     in an "INIT:" section, and it may be controlled by MIDI input, e.g. in an interaction file:

@@ -40,6 +40,8 @@
 #include "-BP3decl.h"
 #include <stdlib.h>  // realloc, free — for iterative PolyExpand stack
 
+static long LastTempoParam[MAXPARAMCTRL]; // 2026-12-11 Last value at least 1 of each parameter used by _tempo(Kx...), see PolyMake()
+
 int trace_polymake = 0;
 int check_poly_after_zouleb = 0;
 
@@ -1259,10 +1261,15 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 					kval = (ip < MAXPARAMCTRL) ? ParamValue[ip] : INT_MAX;
 					if(kval == INT_MAX) kval = 127L; // Default value of Kx
 					if(kval < 1L) {
-						BPPrintMessage(0,odWarning,"=> _tempo() ignored because K%d = %ld\n",ip,kval);
-						term[0] = term[1] = 1L;
-						break;
+						// 2026-12-11 Kx = 0 (e.g. a MIDI button released) keeps the last value at least 1 that Kx gave to _tempo(), so that the tempo doesn't change - by Claude
+						if(ip < MAXPARAMCTRL && LastTempoParam[ip] >= 1L) kval = LastTempoParam[ip];
+						else {
+							BPPrintMessage(0,odWarning,"=> _tempo() ignored because K%d = %ld\n",ip,kval);
+							term[0] = term[1] = 1L;
+							break;
+							}
 						}
+					else if(ip < MAXPARAMCTRL) LastTempoParam[ip] = kval;
 					term[side] = kval;
 					}
 				if(term[0] < 1L) term[0] = 1L;
