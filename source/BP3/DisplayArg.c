@@ -912,7 +912,8 @@ PRINTPROLONGATIONS:
 					goto SORTIR;
 					}
 		//		Reformat(wind,-1,-1,-1,&Black,NO,NO);
-				my_sprintf(line,"%ld",(long)p);
+				if(p < 0) my_sprintf(line,"K%ld",(long)-p); // 2026-12-11 _tempo(Kx/n)
+				else my_sprintf(line,"%ld",(long)p);
 				if((r=Display('\0',nhomo,levpar,homoname,depth,p_maxib,pp_a,&i,istemplate,(tokenbyte)0,
 						(tokenbyte)0,nocode,pp_b,p_ib,f,th,line,NULL,-1)) != OK) {
 					goto SORTIR;
@@ -931,7 +932,8 @@ PRINTPROLONGATIONS:
 					continue; */
 					}
 			//	Reformat(wind,-1,-1,-1,&Black,NO,NO);
-				my_sprintf(line,"%ld",(long)p);
+				if(p < 0) my_sprintf(line,"K%ld",(long)-p); // 2026-12-11 _tempo(n/Kx)
+				else my_sprintf(line,"%ld",(long)p);
 				if((r=Display('\0',nhomo,levpar,homoname,depth,p_maxib,pp_a,&i,istemplate,(tokenbyte)0,
 						(tokenbyte)0,nocode,pp_b,p_ib,f,th,line,NULL,-1)) != OK) {
 					goto SORTIR;

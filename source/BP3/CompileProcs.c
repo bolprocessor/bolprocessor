@@ -835,6 +835,81 @@ int GetPerformanceControl(char **pp,int arg_nr,int *p_n,int quick,long *p_u,long
 		Expect('(',*((*p_PerformanceControl)[jinstr]),*ptr);
 		return(ABORT);
 		}
+	// 2026-12-11 _tempo() with parameters - by Claude. Each side of the ratio may be an integer or Kx, possibly Kx=y (initial value): _tempo(Kx), _tempo(Kx/n), _tempo(n/Ky), _tempo(Kx/Ky), _tempo(Kx=y/n)...
+	// A parameter is encoded as a negative value -x (a tempo's numerator and denominator are otherwise strictly positive), replaced by the value of Kx when the item is played (see PolyMake())
+	for(ptr2 = ptr + 1; (*ptr2) != ')' && (*ptr2) != '\0' && (*ptr2) != 'K'; ptr2++);
+	if((*ptr2) == 'K') {
+		long term[2];
+		int side;
+		ptr2 = ptr + 1;
+		for(side=0; side < 2; side++) {
+			while(MySpace(*ptr2)) ptr2++;
+			if((*ptr2) == 'K') {
+				long ip,num;
+				ptr2++;
+				if(!isdigit(*ptr2)) goto BADKTEMPO;
+				for(ip=0L; isdigit(*ptr2); ptr2++) ip = 10L * ip + (*ptr2) - '0';
+				while(MySpace(*ptr2)) ptr2++;
+				if(ip < 1 || ip >= MAXPARAMCTRL) {
+					my_sprintf(Message,"\nK%ld not accepted in '%s'. Range [1,%ld]",ip,
+						*((*p_PerformanceControl)[jinstr]),(long)MAXPARAMCTRL-1);
+					Print(wTrace,Message);
+					return(ABORT);
+					}
+				if((*ptr2) == '=') {
+					ptr2++;
+					while(MySpace(*ptr2)) ptr2++;
+					if(!isdigit(*ptr2)) goto BADKTEMPO;
+					for(num=0L; isdigit(*ptr2) && num < INT_MAX / 10; ptr2++) num = 10L * num + (*ptr2) - '0';
+					while(MySpace(*ptr2)) ptr2++;
+					if(num < 1) {
+						my_sprintf(Message,"\nThe value of K%ld in '%s' must be strictly positive",ip,
+							*((*p_PerformanceControl)[jinstr]));
+						Print(wTrace,Message);
+						return(ABORT);
+						}
+					if(arg_nr == 0)	ParamValue[ip] = num; // Playing selection
+					else {	// Compiling grammar
+						if(ParamInit[ip] == INT_MAX) ParamInit[ip] = ParamValue[ip] = num;
+						else if(ParamInit[ip] != num) {
+							my_sprintf(Message,"\nInitial value of '<K%ld>' already set to %ld...",
+								ip,(long)ParamInit[ip]);
+							Print(wTrace,Message);
+							return(ABORT);
+							}
+						}
+					}
+				term[side] = - ip;
+				}
+			else {
+				long n;
+				if(!isdigit(*ptr2)) goto BADKTEMPO;
+				for(n=0L; isdigit(*ptr2); ptr2++) {
+					n = 10L * n + (*ptr2) - '0';
+					if(n > 32767L) goto BADKTEMPO;
+					}
+				while(MySpace(*ptr2)) ptr2++;
+				if(n < 1) goto BADKTEMPO;
+				term[side] = n;
+				}
+			if(side == 0) {
+				if((*ptr2) == '/') ptr2++;
+				else {
+					term[1] = 1L;
+					break;
+					}
+				}
+			}
+		if((*ptr2) != ')') goto BADKTEMPO;
+		(*p_u) = term[0]; (*p_v) = term[1];
+		*pp = ptr2 + 1;
+		return(jinstr);
+BADKTEMPO:
+		my_sprintf(Message,"\nIncorrect argument after '%s'. Expected a number or a ratio whose terms are integers or parameters Kx: 3/2, Kx, Kx/n, n/Kx, Kx/Ky, Kx=y/n...",
+			*((*p_PerformanceControl)[jinstr]));
+		Print(wTrace,Message);
+		return(ABORT);
+		}
 	if((k=GetArgument(7,&ptr,&p,&initparam,&foundk,&x,p_u,p_v)) == INT_MAX) {
 		my_sprintf(Message,"\nIncorrect or missing argument after '%s'",
 			*((*p_PerformanceControl)[jinstr]));

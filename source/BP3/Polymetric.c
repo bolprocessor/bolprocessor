@@ -1249,6 +1249,27 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 				continue;
 				} */
 			qtempo = (*p_b)[i+1L];
+			if(p < 0 || (*p_b)[i+1L] < 0) { // 2026-12-11 _tempo(Kx), _tempo(Kx/n), _tempo(n/Kx), _tempo(Kx/Ky): values of the parameters when the item is played - by Claude
+				long term[2],kval;
+				int side,ip;
+				term[0] = p; term[1] = (*p_b)[i+1L];
+				for(side=0; side < 2; side++) {
+					if(term[side] >= 0L) continue;
+					ip = (int) - term[side];
+					kval = (ip < MAXPARAMCTRL) ? ParamValue[ip] : INT_MAX;
+					if(kval == INT_MAX) kval = 127L; // Default value of Kx
+					if(kval < 1L) {
+						BPPrintMessage(0,odWarning,"=> _tempo() ignored because K%d = %ld\n",ip,kval);
+						term[0] = term[1] = 1L;
+						break;
+						}
+					term[side] = kval;
+					}
+				if(term[0] < 1L) term[0] = 1L;
+				if(term[1] < 1L) term[1] = 1L;
+				ptempo = (unsigned long) term[0];
+				qtempo = (unsigned long) term[1];
+				}
 			if(firstistempo) {
 				(*p_firstistempo)[a] = TRUE;
 				firstistempo = FALSE;

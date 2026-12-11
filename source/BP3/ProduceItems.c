@@ -1483,12 +1483,14 @@ TAKEIT:
 				my_sprintf(line," %s ",*((*p_Patt)[p]));
 				Print(w,line); break;
 			case T43:	// _tempo
-				my_sprintf(line," %s(%ld/",*((*p_PerformanceControl)[61]),(long)p);
+				if(p < 0) my_sprintf(line," %s(K%ld/",*((*p_PerformanceControl)[61]),(long)-p); // 2026-12-11 _tempo(Kx/n)
+				else my_sprintf(line," %s(%ld/",*((*p_PerformanceControl)[61]),(long)p);
 				Print(w,line);
 				i += 2L;
 				m = (**pp_a)[i];
 				p = (**pp_a)[i+1];
-				my_sprintf(line,"%ld)",(long)p);
+				if(p < 0) my_sprintf(line,"K%ld)",(long)-p); // 2026-12-11 _tempo(n/Kx)
+				else my_sprintf(line,"%ld)",(long)p);
 				Print(w,line);
 				break;
 			}

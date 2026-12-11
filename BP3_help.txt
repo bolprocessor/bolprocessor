@@ -1530,6 +1530,16 @@ Cancels the effect of "_mapcont" or "_mapstep".
 Multiplies the tempo by 'x'
 • The argument may be a floating-point number or an integer ratio.
     Thus, _tempo(4/3) and _tempo(0.35) are valid expressions.
+• Each term of the ratio may also be a parameter Kx: _tempo(Kx), _tempo(Kx/n), _tempo(n/Kx)
+    or _tempo(Kx/Ky), where n is an integer.  The values of the parameters (integers) are
+    read when the item is played, and the tempo is kept as an exact ratio.
+    See "variable arguments".  A parameter may be given an initial value in the call, e.g.
+    _tempo(K1=5/4) (K1 = 5, divided by 4) or _tempo(K1=6/K2=4), or with "Set parameter Kx = y"
+    in an "INIT:" section, and it may be controlled by MIDI input, e.g. in an interaction file:
+        INIT:
+        Set parameter K9 = 60
+        S --> _tempo(K9/15) ...
+    gives tempo 4, until a MIDI controller changes K9.
 • In "polymetric expressions" tempo values are multiplied.
     For instance, in
         A4 B4 _tempo(2) C5 D5 {_tempo(1.5) E5 F5}
