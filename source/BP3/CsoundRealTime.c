@@ -77,6 +77,20 @@
 // which depend on the clock). Nothing waits for real time, scripts (waits, holds) are not executed, and the number of items is limited
 // as for files. This lets run-ctests.sh compare the outputs of two builds without a server.
 
+// Volume of instruments controlled by MIDI input (2026-12-12)
+// The instruction "IN Volume instrument N = controller #C channel M" of an interaction file ("-in") makes controller C of channel M
+// a fader of instrument N during real-time Csound, SuperCollider and OSC performances. Unlike _volume(), which is written in the score
+// when the item is computed, its value acts at once, also on the notes sounding and on those sent in advance: the gain is applied by
+// the instrument itself, not by the score. Gain = (value / 90)^4: 90 leaves the level unchanged (as with _volume()), 127 is +12 dB,
+// 64 about -12 dB, 45 -24 dB and 0 is silence. A controller sends its value only when it moves, so the gain is 1 (value 90) until it does. The values are received by Ctrl_adjust() (MIDI thread, InstrumentVolumeInput()), and sent by
+// CsRTSendGains() (main thread) at most every CSRT_GAININTERVAL, and for all controlled instruments at the start of each performance:
+//    Csound:          "@bp_gain_N value": sets control channel "bp_gain_N", read by the instruments with chnget
+//                     (the orchestra should set it to 1 in its header: "chnset 1, "bp_gain_N"")
+//    SuperCollider:   "/c_set <SCRT_GAIN_BUS + N> value": control bus read by the SynthDefs, whose notes receive the bus number as
+//                     argument "gainbus" (only notes of controlled instruments; a SynthDef without this argument ignores it)
+//    OSC:             "/bp/gain N name value", and with option "--osc-csound" also "@bp_gain_N value" to Csound if the orchestra defines
+//                     instrument N, whose sounds then follow this volume (e.g. the hoofbeats of a knee in "robot_horse.orc")
+
 // Comments "// note N" in this file refer to the numbered notes of the technical description of this algorithm: https://bolprocessor.org/tech-analysis-of-real-time-csound/
 
 #include "-BP3.h"
@@ -112,6 +126,9 @@
 #define SCRT_MAXARGS 64			// maximum number of named arguments of a note sent to SuperCollider
 #define SCRT_ENVSEGMENTS 16		// 2026-11-21 maximum number of segments of an envelope sent to SuperCollider (array argument of 4 + 4 * 16 values)
 #define SCRT_MAXENVS 16			// maximum number of envelopes of a note
+#define CSRT_MAXGAININSTR 127	// 2026-12-12 instruments 1 to 127 may have their volume controlled by MIDI input
+#define SCRT_GAIN_BUS 16255		// control bus SCRT_GAIN_BUS + N holds the gain of instrument N (16256 to 16382; 16383 is the token bus of _scrt.php)
+#define CSRT_GAININTERVAL 20000	// microseconds: minimum time between two values of the gain of an instrument sent to the server
 
 typedef struct {
 	double time;	// date (seconds) in the score
@@ -177,6 +194,15 @@ static long CsRTMidiSize = 0L, CsRTMidiMax = 0L;
 static struct sockaddr_in OSCCsoundAddress;	// 2026-11-29 real-time OSC with option "--osc-csound": the Csound server
 static CsRTEvent* OSCCsoundQueue = NULL;	// lines waiting to be sent to Csound, sorted by date (those sent are in CsRTSent)
 static long OSCCsoundQueueSize = 0L, OSCCsoundQueueMax = 0L;
+
+// 2026-12-12 Volume of instruments controlled by MIDI input, see InstrumentVolumeInput() and CsRTSendGains()
+static int GainCtrl[CSRT_MAXGAININSTR+1], GainChan[CSRT_MAXGAININSTR+1];	// controller and channel (1-16) of instrument N, GainChan 0 if not controlled
+static volatile int GainValue[CSRT_MAXGAININSTR+1];		// last value (0-127), written by the MIDI thread
+static volatile int GainChanged[CSRT_MAXGAININSTR+1];	// a value has been received and not yet sent
+static int GainReceived[CSRT_MAXGAININSTR+1];			// a value has been received since the start of the console
+static UInt64 GainSentTime[CSRT_MAXGAININSTR+1];
+static int GainAny = FALSE;
+static void CsRTSendGains(int all);
 
 static int CsRTSend(const char* message);
 static int CsRTSendTo(const char* message,struct sockaddr_in* p_address,int port);
@@ -768,6 +794,7 @@ static int CsRTSendDue(void) {
 	CsRTEvent e;
 	int drop;
 
+	CsRTSendGains(FALSE); // 2026-12-12 Volumes of instruments received from MIDI input
 	now = getClockTime();
 	// Forget lines that have started
 	for(i = j = 0; i < CsRTSentSize; i++) {
@@ -936,6 +963,7 @@ int CsRTFlush(int wait) {
 			SCRTStartGroup();
 			}
 		if(OSCRT) OSCSendAddress("/bp/start");
+		CsRTSendGains(TRUE); // 2026-12-12 Volumes of the instruments controlled by MIDI input, 1 (value 90) if their controller has not moved
 		}
 	while(TRUE) {
 		// note 11
@@ -962,6 +990,7 @@ int CsRTFlush(int wait) {
 					CsRTPanic();
 					return result;
 					}
+				CsRTSendGains(FALSE);
 				CsRTSleep(20L);
 				}
 			CsRTOrigin += getClockTime() - pausestart;
@@ -1009,6 +1038,7 @@ int CsRTEnd(void) {
 			CsRTPanic();
 			return result;
 			}
+		CsRTSendGains(FALSE); // 2026-12-12 The last notes are sounding
 		CsRTSleep(20L);
 		}
 	// 2026-11-17: scripts dated at the end of the last note (e.g. "_script(MIDI send Continue) _script(wait for Stop)" after the last note) were never executed, since the loop ends at that date - fixed by Claude
@@ -1326,6 +1356,130 @@ void CsRTNoteInfo(int key,int chan,int velocity) {
 	}
 
 
+// 2026-12-12 Volume of instruments controlled by MIDI input (see the comment on top of this file)
+
+void InstrumentVolumeReset(void) {
+	// Called by ResetInteraction(): no instrument is controlled. Values already received are kept, since the faders have not moved.
+	int i;
+	for(i = 0; i <= CSRT_MAXGAININSTR; i++) GainChan[i] = 0;
+	GainAny = FALSE;
+	return;
+	}
+
+
+int InstrumentVolumeAssign(int instrument,int controller,int chan,int verbose) {
+	// "IN Volume instrument N = controller #C channel M"
+	if(instrument < 1 || instrument > CSRT_MAXGAININSTR) {
+		BPPrintMessage(0,odError,"=> 'IN Volume instrument %d': the instrument number should be 1 to %d\n",instrument,CSRT_MAXGAININSTR);
+		return MISSED;
+		}
+	if(GainChan[instrument] > 0 && (GainChan[instrument] != chan || GainCtrl[instrument] != controller)) {
+		if(verbose) BPPrintMessage(0,odError,"=> 'IN Volume instrument %d = controller #%d channel %d' ignored: its volume is already controlled by controller #%d channel %d\n",
+			instrument,controller,chan,GainCtrl[instrument],GainChan[instrument]);
+		return MISSED;
+		}
+	GainCtrl[instrument] = controller;
+	GainChan[instrument] = chan;
+	if(!GainReceived[instrument]) GainValue[instrument] = 90;
+	GainAny = TRUE;
+	return OK;
+	}
+
+
+static double GainOfValue(int value) {
+	// 90 leaves the level unchanged (as with _volume()), 127 gives +12 dB (x^4 = 3.96), 64 about -12 dB, 0 silence
+	double x = (double) value / 90.;
+	x = x * x;
+	return x * x;
+	}
+
+
+int InstrumentVolumeInput(int c0,int c1,int c2) {
+	// Called by Ctrl_adjust() (MIDI thread) for each controller received. Returns OK if it sets the volume of an instrument.
+	// Several instruments may follow the same controller.
+	int i, r;
+	char text[160], name[64];
+	double gain;
+	if(!GainAny) return MISSED;
+	r = MISSED;
+	for(i = 1; i <= CSRT_MAXGAININSTR; i++) {
+		if(GainChan[i] <= 0 || GainCtrl[i] != c1 || c0 != (ControlChange + GainChan[i] - 1)) continue;
+		GainValue[i] = c2;
+		GainReceived[i] = TRUE;
+		GainChanged[i] = TRUE;
+		name[0] = '\0';
+		{
+			int ins = SCRTInstrumentIndex(i);
+			if(ins >= 0 && pp_CsInstrumentName != NULL && (*pp_CsInstrumentName)[ins] != NULL && (*((*pp_CsInstrumentName)[ins]))[0] != '\0')
+				snprintf(name,sizeof(name)," (%.40s)",*((*pp_CsInstrumentName)[ins]));
+			}
+		gain = GainOfValue(c2);
+		if(c2 > 0) snprintf(text,sizeof(text),"Volume of instrument %d%s = %d, %+.1f dB (controller #%d channel %d)",i,name,c2,20. * log10(gain),c1,GainChan[i]);
+		else snprintf(text,sizeof(text),"Volume of instrument %d%s = 0, silent (controller #%d channel %d)",i,name,c1,GainChan[i]);
+		InteractionReceived(text,TRUE);
+		r = OK;
+		}
+	return r;
+	}
+
+
+static void CsRTSendGains(int all) {
+	// Send the gains received since the last call (main thread), or with 'all' those of all controlled instruments
+	UInt64 now;
+	int i, value;
+	double gain;
+	char message[64];
+	if(!GainAny || !CsRTOn()) return;
+	now = getClockTime();
+	for(i = 1; i <= CSRT_MAXGAININSTR; i++) {
+		if(GainChan[i] <= 0) continue;
+		if(!all && (!GainChanged[i] || now < GainSentTime[i] + CSRT_GAININTERVAL)) continue;
+		GainChanged[i] = FALSE;
+		GainSentTime[i] = now;
+		value = GainValue[i];
+		gain = GainOfValue(value);
+		if(SuperColliderRT) {
+			OSCBuffer b;
+			OSCInit(&b);
+			OSCString(&b,"/c_set");
+			OSCString(&b,",if");
+			OSCInt32(&b,(uint32_t)(SCRT_GAIN_BUS + i));
+			OSCFloat(&b,gain);
+			SCRTSend(&b);
+			OSCFree(&b);
+			if(CsoundTrace) BPPrintMessage(0,odInfo,"SuperCollider <- /c_set %d %.4f (volume of instrument %d)\n",SCRT_GAIN_BUS + i,gain,i);
+			}
+		else if(OSCRT) {
+			OSCBuffer b;
+			char name[128];
+			int ins = SCRTInstrumentIndex(i);
+			if(ins >= 0 && pp_CsInstrumentName != NULL && (*pp_CsInstrumentName)[ins] != NULL && (*((*pp_CsInstrumentName)[ins]))[0] != '\0')
+				snprintf(name,sizeof(name),"%s",*((*pp_CsInstrumentName)[ins]));
+			else snprintf(name,sizeof(name),"bp%d",i);
+			OSCInit(&b);
+			OSCString(&b,"/bp/gain");
+			OSCString(&b,",isf");
+			OSCInt32(&b,(uint32_t) i);
+			OSCString(&b,name);
+			OSCFloat(&b,gain);
+			SCRTSend(&b);
+			OSCFree(&b);
+			if(CsoundTrace) BPPrintMessage(0,odInfo,"OSC <- /bp/gain %d %s %.4f\n",i,name,gain);
+			if(OSCCsoundOn() && OSCCsoundEligible(i)) {
+				// Option "--osc-csound": the sounds made by this instrument in the Csound orchestra follow its volume
+				snprintf(message,sizeof(message),"@bp_gain_%d %.4f",i,gain);
+				CsRTSendTo(message,&OSCCsoundAddress,OSCCsoundPort);
+				}
+			}
+		else {
+			snprintf(message,sizeof(message),"@bp_gain_%d %.4f",i,gain);
+			CsRTSend(message);
+			}
+		}
+	return;
+	}
+
+
 static void OSCSendAddress(const char* address) {
 	// A message without arguments, e.g. "/bp/stop"
 	OSCBuffer b;
@@ -1623,6 +1777,11 @@ static void SCRTNoteMessage(OSCBuffer* b,int instrument,double duration,const ch
 	SCRTEnvelope envs[SCRT_MAXENVS];
 	int nargs, nenvs, i, k;
 	nargs = SCRTArguments(instrument,duration,fields,names,values,name,sizeof(name),TRUE);
+	if(instrument >= 1 && instrument <= CSRT_MAXGAININSTR && GainChan[instrument] > 0 && nargs < SCRT_MAXARGS) {
+		// 2026-12-12 Volume controlled by MIDI input: the control bus holding the gain of this instrument
+		strcpy(names[nargs],"gainbus");
+		values[nargs++] = (double)(SCRT_GAIN_BUS + instrument);
+		}
 	nenvs = SCRTEnvelopes(instrument,fields,envs);
 	strcpy(tags,",siii");
 	for(i = 0; i < nargs; i++) strcat(tags,"sf");

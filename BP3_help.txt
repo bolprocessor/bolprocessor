@@ -67,6 +67,12 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#interaction-files-in
 • Changes of parameters are only heard in items produced after them. To hear them
     quickly, uncheck "Compute while playing" and set a short "Max advance time".
+• In real-time Csound, SuperCollider and OSC, a controller may set the volume of an
+    instrument at once, like a fader, also on the notes sounding:
+        IN Volume instrument 1 = controller #48 channel 1
+    Value 90 leaves the level unchanged, 127 is +12 dB, 64 about -12 dB, 0 is silence.
+    Until the controller moves, the volume is 90. The instruments of the distribution apply it (see "bp_gain" in
+    0-default.orc). Read https://bolprocessor.org/interactions-in-midi-and-csound/#volume-of-instruments
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful

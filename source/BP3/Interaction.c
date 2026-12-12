@@ -118,6 +118,7 @@ int ResetInteraction(void) {
 		}
 	SaidNoStartKey = FALSE;
 	NumberOnKey = 0;
+	InstrumentVolumeReset(); // 2026-12-12 "IN Volume instrument N = controller #C channel M"
 	MIDIQuitRequested = PlayAgainRequested = FALSE;
 	return(OK);
 	}
@@ -149,6 +150,7 @@ int InteractionAllowed(int instr) {
 		case 101:	// IN Use-ignore object constraints
 		case 102:	// IN Skip next item
 		case 106:	// IN Min ... tick in ... s ... max ... (adjust tempo)
+		case 196:	// IN Volume instrument N = controller #C channel M (2026-12-12)
 			return(TRUE);
 		}
 	return(FALSE);

@@ -1922,6 +1922,14 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			ParamInit[i] = k;
 			if(ParamChan[i] == -1) ParamValue[i] = k;
 			break;
+		case 196:	// IN Volume instrument _int_ = controller #_0..127_ channel _1..16_ (2026-12-12, by Claude)
+			// The controller sets the volume of the instrument during real-time Csound, SuperCollider and OSC performances,
+			// at once, including the notes sounding (InstrumentVolumeInput(), CsRTSendGains() in CsoundRealTime.c)
+			if(wind == wGlossary) return(MISSED);
+			if(check) return(OK);
+			if(InstrumentVolumeAssign((int)(*(ScriptLine.intarg))[0],(int)(*(ScriptLine.intarg))[1],(int)(*(ScriptLine.intarg))[2],TRUE) != OK)
+				return(MISSED);
+			break;
 		case 194:	// IN Synchronize start ON-OFF "note" channel "1..16" (2026-12-04): the key turns "Synchronize start" on or off (ChangeStatus())
 			if(wind == wGlossary) return(MISSED);
 			if(check) return(OK);
