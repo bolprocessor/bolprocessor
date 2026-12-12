@@ -73,6 +73,11 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     Value 90 leaves the level unchanged, 127 is +12 dB, 64 about -12 dB, 0 is silence.
     Until the controller moves, the volume is 90. The instruments of the distribution apply it (see "bp_gain" in
     0-default.orc). Read https://bolprocessor.org/interactions-in-midi-and-csound/#volume-of-instruments
+• In the same way, a controller may move an instrument in the stereo field or set its reverb:
+        IN Pan instrument 1 = controller #16 channel 1
+        IN Reverb instrument 1 = controller #20 channel 1
+    Pan: 64 leaves the position of the score unchanged, 0 is fully left, 127 fully right.
+    Reverb: 64 leaves the send unchanged, 127 sends 4 times more to the reverb, 0 is dry.
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful

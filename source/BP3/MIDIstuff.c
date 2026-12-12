@@ -937,8 +937,8 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 	int speed_change,i,j,r,c11;
 	long count = 12L,oldn,dt;
 	r = MISSED;
-	// 2026-12-12 "IN Volume instrument N = controller #C channel M" (real-time Csound, SuperCollider and OSC)
-	if(InstrumentVolumeInput(c0,c1,c2) == OK) return OK;
+	// 2026-12-12 "IN Volume instrument N = controller #C channel M", "IN Pan instrument N..." and "IN Reverb instrument N..." (real-time Csound, SuperCollider and OSC)
+	if(InstrumentControlInput(c0,c1,c2) == OK) return OK;
 //	if(TraceMIDIinteraction) BPPrintMessage(0,odError,"(controller %d) ParamControlChan = %d\n",c1,ParamControlChan);
 	if(ParamControlChan > 0) {
 		for(i=1; i < MAXPARAMCTRL; i++) {

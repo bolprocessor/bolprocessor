@@ -118,7 +118,7 @@ int ResetInteraction(void) {
 		}
 	SaidNoStartKey = FALSE;
 	NumberOnKey = 0;
-	InstrumentVolumeReset(); // 2026-12-12 "IN Volume instrument N = controller #C channel M"
+	InstrumentControlReset(); // 2026-12-12 "IN Volume instrument N = controller #C channel M", "IN Pan instrument N..." and "IN Reverb instrument N..."
 	MIDIQuitRequested = PlayAgainRequested = FALSE;
 	return(OK);
 	}
@@ -151,6 +151,8 @@ int InteractionAllowed(int instr) {
 		case 102:	// IN Skip next item
 		case 106:	// IN Min ... tick in ... s ... max ... (adjust tempo)
 		case 196:	// IN Volume instrument N = controller #C channel M (2026-12-12)
+		case 197:	// IN Pan instrument N = controller #C channel M (2026-12-12)
+		case 198:	// IN Reverb instrument N = controller #C channel M (2026-12-12)
 			return(TRUE);
 		}
 	return(FALSE);
