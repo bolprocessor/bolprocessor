@@ -440,8 +440,12 @@ static void CsRTLine(char* line) {
 	size_t length;
 	int i;
 	CsRTEvent e;
+	int silence;
 
-	if((p = strchr(line,';')) != NULL) *p = '\0'; // Remove the comment
+	// 2026-12-13 "i1 DATE DURATION 0.00 0 0 ; silence" is written by MakeSound() (note 39) after a chunk (PLAY safe) or improvised item ending with a rest, to keep its duration in a Csound score.
+	// It is not a note: it was sent to instrument 1 at 0 Hz (32 chunks of -da.Beethoven-fugue-b-flat-major: 7 such lines). Only the expected end takes it into account - fixed by Claude
+	silence = ((p = strchr(line,';')) != NULL && strstr(p,"silence") != NULL);
+	if(p != NULL) *p = '\0'; // Remove the comment
 	while(*line == ' ' || *line == '\t') line++;
 	length = strlen(line);
 	while(length > 0 && isspace((unsigned char) line[length - 1])) line[--length] = '\0';
@@ -457,6 +461,10 @@ static void CsRTLine(char* line) {
 	if(end == q) return;
 	duration = strtod(end,&p); // p3
 	if(p == end) duration = 0.;
+	if(silence) {
+		if(type == 'i' && duration > 0. && (time + duration) > CsRTLastEnd) CsRTLastEnd = time + duration;
+		return;
+		}
 	if(OSCCsoundOn() && (type == 'f' || OSCCsoundEligible((int) floor(instrument)))) {
 		// 2026-11-29 Option "--osc-csound": a copy of the line for Csound, with the type followed by p1 without spaces, e.g. "i6"
 		char head[64];
