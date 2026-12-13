@@ -83,6 +83,9 @@ int Locate(int nseq,unsigned long** p_imaxseq,long imax,long kmax,Milliseconds *
 	imaxseq2 = imaxseq + 20;
 	//imax2 = imax + 1; Fixed by BB 2021-03-23
 	imax2 = imax + 20;
+	// 2026-12-13 These arrays are indexed by the columns of this sequence, up to its end mark at imaxseq: sized for all columns of the item,
+	// their allocation for each of the 11298 sequences of -da.Beethoven-fugue-b-flat-major took 0.35 s - by Claude
+	if(imaxseq2 < imax2) imax2 = imaxseq2;
 	n = 0;
 
 	// All these below should be replaced with single records !!!
@@ -141,7 +144,7 @@ START:
 	else s = s0;
 	iprev = i0 = ibreak = 0;
 	// for(i=1; i <= imax; i++) { // Fixed by BB 2021-03-20
-	for(i=ZERO; i <= imax; i++) {
+	for(i=ZERO; i <= imax && i < imax2; i++) {
 		(*p_ddelta0)[i] = (*p_ddelta1)[i] = (*p_ddelta2)[i]
 			= (*p_delta1)[i] = (*p_delta2)[i] = ZERO;
 		k = (*((*p_Seq)[nseq]))[i];

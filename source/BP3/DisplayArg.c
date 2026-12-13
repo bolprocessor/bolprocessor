@@ -263,7 +263,6 @@ int PrintArg(int datamode,int istemplate,int ret,char showtempo,int ifunc,int no
 			setting_section2 = FALSE;
 			if(m == T3 || m == T47 || m == T25 || m == T9) {
 				if(speed > 1.) tempo2 = speed;
-				if(firstscale == 0. && scale != 0.) firstscale = scale;
 				}
 			}
 		if(datamode && tempo2 > 1.) print_periods++;
@@ -276,7 +275,7 @@ int PrintArg(int datamode,int istemplate,int ret,char showtempo,int ifunc,int no
 		r = MISSED; goto OUT2;
 		}
 
-	if(firstscale == 0.) firstscale = 1.;
+	firstscale = 1.; // 2026-12-13 Prod no longer contains the first scaling of the item (see PolyMake()) - fixed by Claude
 	if(Prod < 1.) Prod = 1.;
 	if(showtempo || print_periods > 0) {
 		prodtempo = Prod;

@@ -615,7 +615,7 @@ int ChangeMetronom(int j,double x) {
 
 	switch(j) {
 		case 13:
-			MakeRatio((double)ULONG_MAX,x,&p,&q);
+			MakeRatio(MAXEXACTINT,x,&p,&q); // 2026-12-13 Was ULONG_MAX, 2^32 on Windows and 2^64 elsewhere (see Arithmetic.c) - fixed by Claude
 			if(p < 0.) {
 				my_sprintf(Message,"=> Metronome cannot be set to negative value. '%.4f' not accepted",
 					x);

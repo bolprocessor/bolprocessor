@@ -1964,7 +1964,10 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 
 	if(imax > 0.) {
 		if(imax > 1.) {
-			CorrectionFactor = (((Ratio * Pduration) / Qduration) / (Kpress * (imax - 1.)));
+			// 2026-12-13 Since Class() numbers columns from 0 (2025-10-26), imax columns with Kpress > 1 cover Kpress * imax time units,
+			// so dividing by Kpress * (imax - 1) stretched every item by imax/(imax - 1) - fixed by Claude
+			if(Kpress >= 2.) CorrectionFactor = (((Ratio * Pduration) / Qduration) / (Kpress * imax));
+			else CorrectionFactor = (((Ratio * Pduration) / Qduration) / (imax - 1.));
 		// This compensates errors due to overflow in calculating Prod and Ratio
 			if(CorrectionFactor < 0.9 || CorrectionFactor > 1.1) {
 				if(Create_set) {
@@ -2299,7 +2302,10 @@ unsigned long Class(double i) {
 	// if(Kpress < 2. || i < 1.) return((unsigned long)i);
 	// if(Kpress < 2. || i < 0.) return((unsigned long)i); 
 	// result = 1L + ((unsigned long)(floor(i) / Kpress));
-	result = (unsigned long)(floor(i) / Kpress); // 2025-10-26
+	// 2026-12-13 A position within a millionth of a column below its boundary is taken as on the boundary: positions are sums of durations,
+	// rounded when they are fractional or above 2^53 (Kpress = 1.8e12 in Visser.Waves), and floor() put such objects one column early (10 ms).
+	// Kpress being an integer, this changes nothing when Kpress < 1000000 - fixed by Claude
+	result = (unsigned long)((floor(i) + Kpress * 1e-6) / Kpress);
 	// BPPrintMessage(1,odInfo,"\nClass(%.4f) = %ld, Kpress = %.4f\n",i,result,Kpress);
 	return(result);
 	}
@@ -2454,10 +2460,18 @@ int FindParameterIndexAndCreateStorage(ContParameters **p_param,int level,int pa
 	}
 
 
-int UpdateParameter(int i,ContParameters **p_contparameters,int level,long duration) {
+double BeatsTolerance(double maxbeats) {
+	// 2026-12-13 ibeats and maxbeats are stored as float: sums of fractional beats differ from maxbeats by its precision - by Claude
+	return(fabs(maxbeats) * 1e-5);
+	}
+
+
+int UpdateParameter(int i,ContParameters **p_contparameters,int level,double duration) {
+	// 2026-12-13 Beats and duration are doubles: they were truncated to integers, while they are fractional when Prod is not a multiple
+	// of the tempo (e.g. after the compression step changed Ratio), and v0, v1 are kept between the start and end values of the
+	// variation instead of being extrapolated beyond it - fixed by Claude
 	int imax;
-	double start;
-	long ibeats,maxbeats;
+	double start,ibeats,maxbeats,a0,a1;
 
 	if(level >= Maxlevel) {
 		BPPrintMessage(0,odError,"=> Err. UpdateParameter(). level >= Maxlevel");
@@ -2482,20 +2496,27 @@ int UpdateParameter(int i,ContParameters **p_contparameters,int level,long durat
 	if(trace_parameters) BPPrintMessage(1,odInfo,"contparameter #%d level = %d active = %d start = %.3f\n",i,level,(*((*p_contparameters)[level].values))[i].active,(*((*p_contparameters)[level].values))[i].start);
 
 	if((*((*p_contparameters)[level].values))[i].active) {
-		ibeats = (long)(*((*p_contparameters)[level].values))[i].ibeats;
-		maxbeats = (long)(*((*p_contparameters)[level].values))[i].maxbeats;
+		ibeats = (*((*p_contparameters)[level].values))[i].ibeats;
+		maxbeats = (*((*p_contparameters)[level].values))[i].maxbeats;
 		if(trace_parameters)
-			BPPrintMessage(1,odInfo,"UpdateParameter(%d) start = %.2f, ibeats = %ld maxbeats = %ld duration = %ld, increment = %.2f\n",i,start,ibeats,maxbeats,duration,(((*((*p_contparameters)[level].values))[i].increment)));
+			BPPrintMessage(1,odInfo,"UpdateParameter(%d) start = %.2f, ibeats = %.2f maxbeats = %.2f duration = %.2f, increment = %.2f\n",i,start,ibeats,maxbeats,duration,(((*((*p_contparameters)[level].values))[i].increment)));
 		if((*((*p_contparameters)[level].values))[i].point != NULL
-				&& (ibeats + duration) > maxbeats) {
-			BPPrintMessage(0,odError,"=> Err. UpdateParameter(). ibeats(%ld) + duration(%ld) > maxbeats(%ld), i = %d\n",ibeats,duration,maxbeats,i);
+				&& (ibeats + duration) > maxbeats + BeatsTolerance(maxbeats)) {
+			BPPrintMessage(0,odError,"=> Err. UpdateParameter(). ibeats(%.2f) + duration(%.2f) > maxbeats(%.2f), i = %d\n",ibeats,duration,maxbeats,i);
 			(*((*p_contparameters)[level].values))[i].active = FALSE;
 			return(OK);
 			}
+		if(maxbeats > 0.) {
+			a0 = ibeats / maxbeats;
+			a1 = (ibeats + duration) / maxbeats;
+			}
+		else a0 = a1 = 1.;
+		if(a0 > 1.) a0 = 1.;
+		if(a1 > 1.) a1 = 1.;
 		(*((*p_contparameters)[level].values))[i].v0
-			= start + (((*((*p_contparameters)[level].values))[i].increment * ibeats) / maxbeats);
+			= start + ((*((*p_contparameters)[level].values))[i].increment * a0);
 		(*((*p_contparameters)[level].values))[i].v1
-			= start + (((*((*p_contparameters)[level].values))[i].increment * (ibeats + duration)) / maxbeats);
+			= start + ((*((*p_contparameters)[level].values))[i].increment * a1);
 		//  If the variation is tabulated, this v1 may be wrong when (ibeats + duration) > maxbeats, but it will later be set properly by SetObjectParam() using the last value in the table...
 		if(trace_parameters) BPPrintMessage(1,odInfo,"-> v0 = %.2f, v1 = %.2f\n",(*((*p_contparameters)[level].values))[i].v0,(*((*p_contparameters)[level].values))[i].v1);
 		}
@@ -2510,7 +2531,9 @@ int UpdateParameter(int i,ContParameters **p_contparameters,int level,long durat
 
 int IncrementParameter(int i,ContParameters **p_contparameters,int level,double addbeats) {
 	int imax;
-	unsigned long ibeats;
+	double ibeats;	// 2026-12-13 Was 'unsigned long': with fractional beats the sum never reached maxbeats, so the variation went on after
+	// its end value and the next objects got extrapolated values (pressure 254 sent as a data byte of 253, which shifted all following
+	// events of ShapesInRhythm.mid by 2048 s) - fixed by Claude
 
 	if((*p_contparameters)[level].values == NULL) {
 		BPPrintMessage(0,odError,"=> Err. IncrementParameter(). (*p_contparameters)[level].values == NULL");
@@ -2534,7 +2557,7 @@ int IncrementParameter(int i,ContParameters **p_contparameters,int level,double 
 			s = &((*p_SavedChanParam)[is]);
 			if(!s->active) continue;
 			s->ibeats += addbeats;
-			if(s->ibeats >= s->maxbeats) {	// The variation is over: keep its end value
+			if(s->ibeats + BeatsTolerance(s->maxbeats) >= s->maxbeats) {	// The variation is over: keep its end value
 				s->start = s->start + s->increment;
 				s->v0 = s->v1 = s->start;
 				s->increment = 0.;
@@ -2546,7 +2569,7 @@ int IncrementParameter(int i,ContParameters **p_contparameters,int level,double 
 	if(!(*((*p_contparameters)[level].values))[i].active) return(OK);
 
 	ibeats = (*((*p_contparameters)[level].values))[i].ibeats + addbeats;
-	if(ibeats >= (*((*p_contparameters)[level].values))[i].maxbeats) {
+	if(ibeats + BeatsTolerance((*((*p_contparameters)[level].values))[i].maxbeats) >= (*((*p_contparameters)[level].values))[i].maxbeats) {
 		(*((*p_contparameters)[level].values))[i].active = FALSE;
 		(*((*p_contparameters)[level].values))[i].v1 = (*((*p_contparameters)[level].values))[i].v0;
 		(*((*p_contparameters)[level].values))[i].increment = 0.;
@@ -2741,6 +2764,9 @@ int PutZeros(int nseq_current, char toofast,double **p_im,unsigned long **p_maxc
 			(*p_maxcol)[nseq] = Class((*p_im)[nseq]);
 			for(j=Kpress; j <= numberzeros; j += Kpress) { i2 += Kpress; }
 			if(kobj < 20 && kobj > 0) BPPrintMessage(0,odInfo,"kobj = %d delta_im1 = %.3f\n",kobj,(*p_im)[nseq]-(i2 + 1. + numberzeros - j)); */
+			// 2026-12-13 This loop could be replaced by "i + 1. + numberzeros - Kpress", the same value in exact arithmetic, but with fractional
+			// rests the rounding of that order of additions put positions on the other side of a column boundary (items #9 and #35 of
+			// -da.nestedPolymetry, #31 of -da.tryMinimise): this one gave exact dates - checked by Claude
 			for(j=Kpress; j <= numberzeros; j += Kpress) { i += Kpress; }
 			(*p_im)[nseq] = i + 1. + numberzeros - j;
 			(*p_maxcol)[nseq] = Class((*p_im)[nseq]);

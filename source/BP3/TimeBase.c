@@ -234,8 +234,8 @@ static double TbRatio(TimeBaseTrack *t) {
 static double TbRealDate(double date) {
 	// 2026-11-26 Date at which the performance plays a position of the item whose ideal date is 'date' (ms). TimeSet() places notes on the columns
 	// of the phase diagram, whose dates (*p_T)[] include the correction of the duration (CorrectionFactor) and, with compression (Kpress > 1),
-	// round positions to a column, up to about 10 ms later, even the start of the item (e.g. "_tempo(1.3) C4 D4 {E4 F4 _tempo(2.7) G4 F4}", Kpress = 53):
-	// ticks take the date of the column of their position, as the notes do (see TimeSet.c). MIDI files are shifted by the date of the first note.
+	// round positions to a column: ticks take the date of the column of their position, as the notes do (see TimeSet.c). Until 2026-12-13,
+	// TimeSet() gave each column the date of the next one when Kpress > 2, about 10 ms later, even the start of the item.
 	// Position 'in' is counted in units of 1 / Ratio beat of the metronome from 1, as in TimeSet(). It is rounded when it is a whole number
 	// but for rounding errors (which put some ticks of -gr.Mozart 45 ms before their note), and a fractional position is interpolated between the columns of its two positions.
 	double in,metronome,f;

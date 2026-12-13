@@ -1909,6 +1909,12 @@ int SendToDriver(int kcurrentinstance, int scale, int blockkey, Milliseconds tim
 	if(p_e->type == RAW_EVENT || p_e->type == TWO_BYTE_EVENT) {
 		// BPPrintMessage(1,odInfo,"++ SendToDriver() time = %ld channel = %d p_e->type = %d type = %d\tc1 = %d\tc2 = %d\n",(long)time,channel,ByteToInt(p_e->type),type,ByteToInt(p_e->data1),ByteToInt(p_e->data2));
 		if(p_e->type == TWO_BYTE_EVENT) {
+			// 2026-12-13 A data byte above 127 was read as a status byte, and the following bytes as a delta time: a pressure of 254 shifted
+			// every following event of ShapesInRhythm.mid by 2048 s - fixed by Claude
+			if(p_e->data2 > 127) {
+				BPPrintMessage(0,odError,"=> Err. SendToDriver(). Value %d of status %d set to 127\n",(int)p_e->data2,(int)p_e->status);
+				p_e->data2 = 127;
+				}
 			midibyte = p_e->status;
 			if(WriteMIDIbyte(time,midibyte) != OK) return(ABORT);
 			}

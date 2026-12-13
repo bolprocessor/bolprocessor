@@ -39,6 +39,12 @@
 
 #include "-BP3decl.h"
 
+// 2026-12-13 Ratios are kept as pairs of integers in doubles, which hold every integer exactly only up to 2^53 (MAXEXACTINT).
+// The limits were ULONG_MAX: above 2^53, LCM() returned a wrong value without setting overflow (LCM(99999989,100000007)
+// gave 9999999599999924 instead of ...923), and Add() a wrong fraction. ULONG_MAX is also 2^64 on MacOS and Linux
+// but 2^32 on Windows, so results could differ between systems. GCD() now computes with 64-bit integers, and every
+// limit is MAXEXACTINT, including the products computed by Equal(), Add() and Substract() - fixed by Claude
+
 int Equal(double accuracy,double p,double q,double r,double s,int* p_overflow) {
 	int overflow;
 	double D,x,y,dif;
@@ -52,7 +58,8 @@ int Equal(double accuracy,double p,double q,double r,double s,int* p_overflow) {
 		}
 
 	D = LCM(q,s,&overflow);
-	if(D < 1. || D >= (double) ULONG_MAX || overflow) {
+	if(D < 1. || D >= MAXEXACTINT || overflow
+			|| fabs((D/q) * p) >= MAXEXACTINT || fabs((D/s) * r) >= MAXEXACTINT) {
 		x = p / q;
 		y = r / s;
 		dif = fabs(x - y);
@@ -67,8 +74,7 @@ int Equal(double accuracy,double p,double q,double r,double s,int* p_overflow) {
 
 int Add(double p,double q,double r,double s,
 	double *p_P,double *p_Q,int* p_overflow) {
-	double qq,ss;
-	unsigned long E;
+	double qq,ss,E;
 	int overflow;
 	double D,N,x,y,z;
 
@@ -81,21 +87,24 @@ int Add(double p,double q,double r,double s,
 		}
 	if(q == 0. || s == 0.) return(MISSED);
 
+	// 2026-12-13 When the common denominator overflowed, both denominators were halved and the sum computed again,
+	// which gave p/(q/2) + r/(s/2), twice the sum. This happened with a denominator above ULONG_MAX, i.e. 2^32 on Windows.
+	// The sum is now approximated by MakeRatio() - fixed by Claude
 	qq = q; ss = s;
-	while((D = LCM(qq,ss,&overflow)) < 1. || D >= (double) ULONG_MAX || overflow) {
+	if((D = LCM(qq,ss,&overflow)) < 1. || D >= MAXEXACTINT || overflow) {
 		(*p_overflow) = TRUE;
-		qq = qq / 2.;
-		ss = ss / 2.;
-		if(D < 1. || qq == 0. || ss == 0.) {
-			x = p / q;
-			y = r / s;
-			z = x + y;
-			return(MakeRatio((double) ULONG_MAX,z,p_P,p_Q));
-			}
+		x = p / q;
+		y = r / s;
+		z = x + y;
+		return(MakeRatio(MAXEXACTINT,z,p_P,p_Q));
 		}
 	N = ((D/qq) * p) + ((D/ss) * r);
+	if(fabs(N) >= MAXEXACTINT) {
+		(*p_overflow) = TRUE;
+		return(MakeRatio(MAXEXACTINT,(p / q) + (r / s),p_P,p_Q));
+		}
 
-	if(D >= (double) ULONG_MAX || (E=GCD(N,D)) < 1L) E = 1L;
+	if((E=GCD(N,D)) < 1.) E = 1.;
 	(*p_P) = N / E;
 	(*p_Q) = D / E;
 	return(OK);
@@ -106,8 +115,7 @@ int Substract(double p,double q,double r,double s,double *p_P,double *p_Q,
 	int *p_sign,int* p_overflow) {
 	double qq,ss;
 	int overflow;
-	double D,N,n1,n2,x,y,z;
-	unsigned long E;
+	double D,N,n1,n2,x,y,z,E;
 
 	(*p_overflow) = FALSE;
 
@@ -118,26 +126,35 @@ int Substract(double p,double q,double r,double s,double *p_P,double *p_Q,
 		}
 
 	qq = q; ss = s;
-	while((D = LCM(qq,ss,&overflow)) < 1. || D >= (double) ULONG_MAX || overflow) {
+	if((D = LCM(qq,ss,&overflow)) < 1. || D >= MAXEXACTINT || overflow) {	// See Add()
 		(*p_overflow) = TRUE;
-		qq = qq / 2.;
-		ss = ss / 2.;
-		if(D < 1. || qq == ZERO || ss == ZERO) {
-			x = p / q;
-			y = r / s;
-			z = x - y;
-			return(MakeRatio((double) ULONG_MAX,z,p_P,p_Q));
+		x = p / q;
+		y = r / s;
+		z = x - y;
+		if(z < 0.) {
+			(*p_sign) = -1;
+			z = - z;
 			}
+		return(MakeRatio(MAXEXACTINT,z,p_P,p_Q));
 		}
 	n1 = (D/qq) * p;
 	n2 = (D/ss) * r;
+	if(fabs(n1) >= MAXEXACTINT || fabs(n2) >= MAXEXACTINT) {
+		(*p_overflow) = TRUE;
+		z = (p / q) - (r / s);
+		if(z < 0.) {
+			(*p_sign) = -1;
+			z = - z;
+			}
+		return(MakeRatio(MAXEXACTINT,z,p_P,p_Q));
+		}
 	if(n1 > n2) N = n1 - n2;
 	else {
 		(*p_sign) = -1;
 		N = n2 - n1;
 		}
 
-	if(D >= (double) ULONG_MAX || (E=GCD(N,D)) < 1L) E = 1L;
+	if((E=GCD(N,D)) < 1.) E = 1.;
 	*p_P = N / E;
 	*p_Q = D / E;
 	return(OK);
@@ -154,7 +171,7 @@ int Eucl(unsigned long a,unsigned long b,unsigned long *p_q,unsigned long *p_r) 
 
 
 int Simplify(double limit,double p,double q,double *p_p,double *p_q) {
-	unsigned long gcd;
+	double gcd;
 	int neg,result;
 	double x,y;
 
@@ -227,8 +244,7 @@ SORTIR:
 
 
 double LCM(double p,double q,int *p_overflow) {
-	double r;
-	unsigned long gcd;
+	double r,gcd;
 
 	(*p_overflow) = FALSE;
 	if(p == q) return(p);
@@ -236,31 +252,47 @@ double LCM(double p,double q,int *p_overflow) {
 		(*p_overflow) = TRUE;
 		return(ZERO);
 		}
-	if((gcd=GCD(p,q)) == ZERO)  {
+	if((gcd=GCD(p,q)) < 1.)  {
 		TellComplex();
 		(*p_overflow) = TRUE;
 		if(p > q) return(p);
 		else return(q);
 		}
 	r = (p / gcd) * q;
+	if(r >= MAXEXACTINT) (*p_overflow) = TRUE; // Inexact: the caller decides
 	return(r);
 	}
 
 
-unsigned long GCD(double p,double q) {
-	unsigned long pp,qq,qmem;
+double GCD(double p,double q) {
+	// Returns 0 if a term is below 1 or not exact (>= 2^53)
+	unsigned long long pp,qq,qmem;
 
-	if(p < 1. || q < 1. || p >= (double) ULONG_MAX || q >= (double) ULONG_MAX) return(ZERO);
-	pp = (unsigned long) p;
-	qq = (unsigned long) q;
-	if(p < 1.) return(qq);
-	if(q < 1.) return(pp);
-	while(qq != ZERO) {
+	if(p < 1. || q < 1. || p >= MAXEXACTINT || q >= MAXEXACTINT) return(0.);
+	pp = (unsigned long long) p;
+	qq = (unsigned long long) q;
+	while(qq != 0) {
 		qmem = qq;
 		qq = pp % qq;
 		pp = qmem;
 		}
-	return(pp);
+	return((double) pp);
+	}
+
+
+int ReduceTerms(double *p_a,double *p_b) {
+	// 2026-12-13 Divides the two terms of a ratio by their GCD. PolyMake() compared the terms of tempo markers and durations
+	// with MaxTempo and MaxFrac before reducing them, so a fraction whose reduced form was small was approximated by
+	// MakeRatio(): _tempo(1.414) gave scaling 500000 and speed 707000, rounded to 442/625 while 500/707 was exact - fixed by Claude
+	double g,ip;
+
+	if((*p_a) < 1. || (*p_b) < 1.) return(MISSED);
+	if(modf((*p_a),&ip) != 0. || modf((*p_b),&ip) != 0.) return(MISSED);	// Only integers
+	if((g = GCD((*p_a),(*p_b))) > 1.) {
+		(*p_a) = (*p_a) / g;
+		(*p_b) = (*p_b) / g;
+		}
+	return(OK);
 	}
 
 
@@ -274,7 +306,7 @@ unsigned long LCMofTable(unsigned long p[],int imax,int *p_overflow) {
 	for(i=0; i < imax; i++) {
 		xold = x;
 		x = LCM(x,(double)p[i],p_overflow);
-		if(x < 1. || x >= (double) ULONG_MAX || (*p_overflow)) {
+		if(x < 1. || x >= MAXEXACTINT || x >= (double) ULONG_MAX || (*p_overflow)) {
 			x = xold;
 			goto SORTIR;
 			}
@@ -369,7 +401,7 @@ int FloatToNiceRatio(char *s,unsigned long *p_p,unsigned long *p_q) {
 		}
 	pp = (double) *p_p;
 	qq = (double) *p_q;
-	Simplify((double)ULONG_MAX,pp,qq,&pp,&qq);
+	Simplify(MAXEXACTINT,pp,qq,&pp,&qq);
 	(*p_p) = (unsigned long) pp;
 	(*p_q) = (unsigned long) qq;
 	return(OK);

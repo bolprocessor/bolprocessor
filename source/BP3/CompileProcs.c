@@ -1456,6 +1456,7 @@ BADKTEMPO:
 						MystrcpyStringToTable(p_AltNoteName[j_scale],key,Message);
 						(*(p_NoteLength[j_scale]))[key] = (*(p_AltNoteLength[j_scale]))[key] = strlen(Message);
 						}
+					NoteNamesChanged(); // 2026-12-13 see MayStartNote() in Encode.c
 					}
 				}
 			break;

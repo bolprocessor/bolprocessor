@@ -499,6 +499,7 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 		LimTimeSet = LimCompute = FALSE;
 		TimeMax = MAXTIME;
 		t1 = t11; t2 = t2obj = t22;
+		if((result = NextInstanceInit(*p_kmax,p_nextd)) != OK) goto OVER; // 2026-12-13 see NextInstance()
 		kcurrentinstance = kfirstinstance;
 		instrument = -1;
 		result = OK;
@@ -1313,16 +1314,19 @@ NEWPERIOD:
 					j = (*p_Instance)[kcurrentinstance].object;
 					if(j < Jbol && j > 1 && (*p_Instance)[kcurrentinstance].truncend > EPSILON) {
 						(*p_silence)[kcurrentinstance] = TRUE;
+						NextInstanceSilenced(kcurrentinstance);
 						if(trace_makesound)
 							BPPrintMessage(0,odInfo,"### Following NoteOns will be silenced in the truncated part, t1 = %ld, t3 =  %ld\n",t1,t3);
 						}
 					}
+				NextInstanceUpdate(kcurrentinstance,p_nextd);
 				if(trace_makesound)
 					BPPrintMessage(0,odInfo,"+++fix nextd, ievent = %ld, im = %ld, kcurrentinstance = %d, t1 = %ld, t3 = %ld, nextd = %ld\n",ievent,im,kcurrentinstance,(long)t1,(long)t3,(long)(*p_nextd)[kcurrentinstance]);
 				}
 			else {
 				// Sound-object kcurrentinstance is OVER
 				(*p_nextd)[kcurrentinstance] = Infpos;
+				NextInstanceUpdate(kcurrentinstance,p_nextd);
 				doneobjects++;
 				if(MIDIfileOn || cswrite || !rtMIDI || ItemCapture || showpianoroll) {
 					if(trace_makesound) {
@@ -1514,6 +1518,7 @@ OVER2:
 	MyDisposeHandle((Handle*)&p_periodgap);
 	MyDisposeHandle((Handle*)&p_nextperiodstart);
 	MyDisposeHandle((Handle*)&p_nextd);
+	NextInstanceFree();
 	MyDisposeHandle((Handle*)&p_t1);
 	MyDisposeHandle((Handle*)&p_currmapped);
 	// note 7 (real-time Csound)
@@ -1930,24 +1935,131 @@ long FirstEventAfterTruncation(int k,int j,int cswrite,double preroll,Millisecon
 	return(im);
 	}
 
+// 2026-12-13 NextInstance() scanned all instances for each event, which took 1.2 s of the 4.8 s needed before the first note
+// of -da.Beethoven-fugue-b-flat-major (20304 objects) could be played in real-time Csound or SuperCollider (about 19 s on Windows).
+// The dates (*p_nextd)[k] are now kept in a segment tree ('NITree', leaf k = date of instance k, Infpos if it has no object),
+// updated by NextInstanceUpdate() after each change of (*p_nextd)[k]. The result is the same: the first instance with the earliest date.
+// The scan also un-silenced each instance other than 'oldk' that was the earliest so far, i.e. whose date is earlier than those
+// of all instances before it. Only instances silenced by MakeSound() (truncated end, note 34) can be affected, so they are listed
+// (NextInstanceSilenced()) and checked against the minimum of the instances before them - by Claude
+static Milliseconds **NITree = NULL;	// NITree[NIBase + k] = leaf of instance k, NITree[n] = min of its two children
+static long NIBase = 0L, NIkmax = 0L;
+static int **NISilenced = NULL;			// instances whose 'silence' was set to TRUE, to be checked by NextInstance()
+static char **NIInList = NULL;
+static long NISilencedSize = 0L, NISilencedMax = 0L;
+
+static Milliseconds NILeaf(long k,Milliseconds **p_nextd) {
+	if(k < 2 || k > NIkmax || (*p_Instance)[k].object == 0) return(Infpos);
+	return((*p_nextd)[k]);
+	}
+
+int NextInstanceInit(long kmax,Milliseconds **p_nextd) {
+	// Build the tree from (*p_nextd)[2..kmax]
+	long n,base;
+	base = 1L;
+	while(base < kmax + 1L) base *= 2L;
+	if(NITree == NULL || base != NIBase) {
+		MyDisposeHandle((Handle*)&NITree);
+		if((NITree = (Milliseconds**) GiveSpace((Size)(2L * base) * sizeof(Milliseconds))) == NULL) return(ABORT);
+		NIBase = base;
+		}
+	NIkmax = kmax;
+	for(n = 0L; n < base; n++) (*NITree)[base + n] = NILeaf(n,p_nextd);
+	for(n = base - 1L; n >= 1L; n--)
+		(*NITree)[n] = ((*NITree)[2L * n] <= (*NITree)[2L * n + 1L]) ? (*NITree)[2L * n] : (*NITree)[2L * n + 1L];
+	if(NIInList == NULL || NISilencedMax < kmax + 1L) {
+		MyDisposeHandle((Handle*)&NISilenced);
+		MyDisposeHandle((Handle*)&NIInList);
+		NISilencedMax = kmax + 1L;
+		if((NISilenced = (int**) GiveSpace((Size)NISilencedMax * sizeof(int))) == NULL) return(ABORT);
+		if((NIInList = (char**) GiveZeroedSpace((Size)NISilencedMax * sizeof(char))) == NULL) return(ABORT);
+		}
+	for(n = 0L; n < NISilencedSize; n++) (*NIInList)[(*NISilenced)[n]] = FALSE;
+	NISilencedSize = 0L;
+	return(OK);
+	}
+
+void NextInstanceUpdate(long k,Milliseconds **p_nextd) {
+	// To be called after each change of (*p_nextd)[k]
+	long n;
+	if(NITree == NULL || k < 2 || k > NIkmax) return;
+	n = NIBase + k;
+	(*NITree)[n] = NILeaf(k,p_nextd);
+	for(n /= 2L; n >= 1L; n /= 2L)
+		(*NITree)[n] = ((*NITree)[2L * n] <= (*NITree)[2L * n + 1L]) ? (*NITree)[2L * n] : (*NITree)[2L * n + 1L];
+	}
+
+void NextInstanceSilenced(int k) {
+	// Instance k has just been silenced
+	if(NIInList == NULL || k < 0 || k >= NISilencedMax || (*NIInList)[k]) return;
+	(*NIInList)[k] = TRUE;
+	(*NISilenced)[NISilencedSize++] = k;
+	}
+
+void NextInstanceFree(void) {
+	MyDisposeHandle((Handle*)&NITree);
+	MyDisposeHandle((Handle*)&NISilenced);
+	MyDisposeHandle((Handle*)&NIInList);
+	NIBase = NIkmax = NISilencedSize = NISilencedMax = 0L;
+	}
+
+static Milliseconds NIMinBefore(long k) {
+	// Minimum of the leaves 0 to k-1 (Infpos if none)
+	long lo,hi;
+	Milliseconds m;
+	m = Infpos;
+	lo = NIBase; hi = NIBase + k; // range [lo, hi)
+	while(lo < hi) {
+		if(lo & 1L) { if((*NITree)[lo] < m) m = (*NITree)[lo]; lo++; }
+		if(hi & 1L) { hi--; if((*NITree)[hi] < m) m = (*NITree)[hi]; }
+		lo /= 2L; hi /= 2L;
+		}
+	return(m);
+	}
+
 // note 48
 int NextInstance(long kmax,Milliseconds **p_nextd,char **p_silence,int oldk,Milliseconds *p_t2obj) {
 	// Return the sound-object instance whose next event comes first (0 if none), and in '*p_t2obj' the date of this event.
 	// If 'p_silence' is not NULL, instances found on the way, other than 'oldk', are no longer silenced.
 	int k,knext;
+	long n,i;
+	Milliseconds leaf;
 
 	knext = 0;
 	*p_t2obj = Infpos;
-	for(k = 2; k <= kmax; k++) {
-		if((*p_Instance)[k].object == 0) continue;
-		if((*p_nextd)[k] < *p_t2obj) {
-			knext = k;
-			if(p_silence != NULL && k != oldk) (*p_silence)[k] = FALSE;
-			*p_t2obj = (*p_nextd)[k];
+	if(NITree == NULL || kmax != NIkmax) { // Not initialised: scan all instances, as before
+		for(k = 2; k <= kmax; k++) {
+			if((*p_Instance)[k].object == 0) continue;
+			if((*p_nextd)[k] < *p_t2obj) {
+				knext = k;
+				if(p_silence != NULL && k != oldk) (*p_silence)[k] = FALSE;
+				*p_t2obj = (*p_nextd)[k];
+				}
 			}
-		if(trace_makesound)
-			BPPrintMessage(0,odInfo,"+nextd[%d] = %ld, t2obj = %ld, object = %d\n",k,(*p_nextd)[k],*p_t2obj,(*p_Instance)[k].object);
+		return(knext);
 		}
+	if((*NITree)[1] < Infpos) {
+		n = 1L;
+		while(n < NIBase) n = ((*NITree)[2L * n] == (*NITree)[n]) ? 2L * n : 2L * n + 1L; // leftmost leaf with the minimum
+		knext = (int)(n - NIBase);
+		*p_t2obj = (*NITree)[n];
+		}
+	if(p_silence != NULL) {
+		for(i = 0L; i < NISilencedSize; ) {
+			k = (*NISilenced)[i];
+			if((*p_silence)[k] && k != oldk) {
+				leaf = (*NITree)[NIBase + k];
+				if(leaf < Infpos && leaf < NIMinBefore(k)) (*p_silence)[k] = FALSE;
+				}
+			if(!(*p_silence)[k]) { // No longer silenced: remove it from the list
+				(*NIInList)[k] = FALSE;
+				(*NISilenced)[i] = (*NISilenced)[--NISilencedSize];
+				}
+			else i++;
+			}
+		}
+	if(trace_makesound)
+		BPPrintMessage(0,odInfo,"+next instance = %d, t2obj = %ld\n",knext,*p_t2obj);
 	return(knext);
 	}
 

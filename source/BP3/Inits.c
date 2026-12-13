@@ -551,6 +551,7 @@ int SetNoteNames(void) {
 			}
 		}
 	for(i=0; i < 12; i++) NameChoice[i] = 0;
+	NoteNamesChanged();
 	return(OK);
 	}
 

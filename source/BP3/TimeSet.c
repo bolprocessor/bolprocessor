@@ -183,7 +183,7 @@ int SetTimeObjects(int bigitem,unsigned long **p_imaxseq,unsigned long maxseq,in
 	long **ptr;
 	long k;
 	long i,iseq;
-	unsigned long jj,jn;
+	unsigned long jn;
 	char **p_marked,**p_alphadone;
 	OSErr oserr;
 	double period,in,imax;
@@ -191,7 +191,7 @@ int SetTimeObjects(int bigitem,unsigned long **p_imaxseq,unsigned long maxseq,in
 	Milliseconds tmax,t,**p_DELTA,t1,t2,**p_time1,**p_time2,**p_maxcoverbeg,**p_maxcoverend,
 		**p_maxgapbeg,**p_maxgapend,**p_maxtruncbeg,**p_maxtruncend,
 		olddelta,max_end_time;
-	unsigned long tstart,handle_size,size;
+	unsigned long tstart,handle_size,size,seqsize;
 	char **p_coverok,**p_discontinuityok,name[MAXLIN];
 	const char *what;
 	long iconflict;
@@ -223,22 +223,18 @@ int SetTimeObjects(int bigitem,unsigned long **p_imaxseq,unsigned long maxseq,in
 	if(trace_timeset)
 		BPPrintMessage(0,odInfo,"Setting time streaks on %d lines\n",(*p_nmax));
 
-	while(TRUE) {
-		jj= Class(in);
-		if(jj > maxseq) break;
-		if(jj > jn || in == 1.) {
-			jn = jj;		// Write only once
-			if(nature_time == STRIATED) {
-				(*p_T)[jn] = (Milliseconds) ((period * (in - 1.)) / Ratio);
-				// BPPrintMessage(0,odInfo,"jn = %ld (*p_T)[jn] = %ld in = %ld period = %.0f Ratio = %.0f\n",(long)jn,(long)(*p_T)[jn],(long)in,(double)period,(double)Ratio);
-				if(Kpress > 2) { // Compensates roundings
-					if(jn > 0) (*p_T)[jn-1] = (*p_T)[jn];
-					if((jn + 1) <= maxseq) (*p_T)[jn+1] = (*p_T)[jn];
-					}
-				}
-			else (*p_T)[jn] = ZERO;
-			}
-		in += Kpress;
+	// 2026-12-13 The date of each column is computed from its index. Before, 'in' was incremented by Kpress, and above 2^53
+	// (Kpress = 1.0e13 in La_Campanella_Greiss) a column could be skipped, keeping date 0. Lines "Compensates roundings" (Kpress > 2)
+	// gave each column the date of the next one, which hid it but made every item start one column late in Csound scores
+	// (66 ms in item #28 of -da.checkControls), and they are removed. With Kpress < 2 column jn holds time unit in = jn, and column 0
+	// is not written, as before - fixed by Claude
+	if(Kpress < 2.) Kpress = 1.;
+	for(jn = (Kpress < 2.) ? 1L : ZERO; jn <= maxseq; jn++) {
+		if(Kpress < 2.) in = (double) jn;
+		else in = 1. + ((double) jn) * Kpress;
+		if(nature_time == STRIATED)
+			(*p_T)[jn] = (Milliseconds) ((period * (in - 1.)) / Ratio);
+		else (*p_T)[jn] = ZERO;
 		}
 	if(trace_timeset)
 		BPPrintMessage(0,odInfo,"End of setting time streaks\n");
@@ -484,8 +480,12 @@ STARTAGAIN:
 		// 2026-11-14 Constraints of overlapping and continuity are released per object (column), no longer for the whole sequence - by Claude
 		stepthis = FALSE;
 		linerelease = 0;
-		SetConstraintRelease(p_coverok,handle_size,NoConstraint);
-		SetConstraintRelease(p_discontinuityok,handle_size,NoConstraint);
+		// 2026-12-13 The releases are read by Locate() for the columns of this sequence only (up to imaxseq), so only those are set:
+		// setting all columns for every sequence took 0.2 s for the 11298 sequences of -da.Beethoven-fugue-b-flat-major - by Claude
+		seqsize = (*p_imaxseq)[nseq] + 50L;
+		if(seqsize > handle_size) seqsize = handle_size;
+		SetConstraintRelease(p_coverok,seqsize,NoConstraint);
+		SetConstraintRelease(p_discontinuityok,seqsize,NoConstraint);
 
 TRY:
 		if(DisplayTimeSet) Print(wTrace,"\nPlacing objects…\n");
@@ -539,8 +539,8 @@ TRY:
 		if(r == MISSED || r == QUICK) {
 			if(r == QUICK) {	// Find a quick solution
 				if(ShowMessages) ShowMessage(TRUE,wMessage,"Quick!");
-				SetConstraintRelease(p_coverok,handle_size,TRUE);
-				SetConstraintRelease(p_discontinuityok,handle_size,TRUE);
+				SetConstraintRelease(p_coverok,seqsize,TRUE);
+				SetConstraintRelease(p_discontinuityok,seqsize,TRUE);
 				goto TRY;
 				}
 			BPPrintMessage(0,odInfo,"👉  We must release time constraint(s):\n");
@@ -577,22 +577,22 @@ TRY:
 			if(linerelease == 1) {
 				BPPrintMessage(0,odInfo,"• Releasing overlapping in sequence #%d\n",nseq+1);
 				if(TraceTimeSet) Print(wTrace,"• Releasing overlapping in the whole sequence\n");
-				for(i = 0; i < (long) handle_size; i++)
+				for(i = 0; i < (long) seqsize; i++)
 					if(!(*p_coverok)[i]) (*p_coverok)[i] = LINE_RELEASE;
 				goto TRY;
 				}
 			if(linerelease == 2) {
 				BPPrintMessage(0,odInfo,"• Releasing continuity in sequence #%d\n",nseq+1);
 				if(TraceTimeSet) Print(wTrace,"• Releasing continuity in the whole sequence\n");
-				for(i = 0; i < (long) handle_size; i++)
+				for(i = 0; i < (long) seqsize; i++)
 					if((*p_coverok)[i] == LINE_RELEASE) (*p_coverok)[i] = FALSE;
-				SetConstraintRelease(p_discontinuityok,handle_size,TRUE);
+				SetConstraintRelease(p_discontinuityok,seqsize,TRUE);
 				goto TRY;
 				}
 			if(linerelease == 3) {
 				BPPrintMessage(0,odInfo,"• Releasing continuity and overlapping in sequence #%d\n",nseq+1);
 				if(TraceTimeSet) Print(wTrace,"• Releasing continuity and overlapping in the whole sequence\n");
-				SetConstraintRelease(p_coverok,handle_size,TRUE);
+				SetConstraintRelease(p_coverok,seqsize,TRUE);
 				goto TRY;
 				}
 			goto EXIT1;
@@ -614,23 +614,23 @@ QUEST1:
 				goto EXIT1;
 				}
 			if(rep == 'C') {
-				SetConstraintRelease(p_discontinuityok,handle_size,TRUE);
-				SetConstraintRelease(p_coverok,handle_size,FALSE);
+				SetConstraintRelease(p_discontinuityok,seqsize,TRUE);
+				SetConstraintRelease(p_coverok,seqsize,FALSE);
 				}
 			else
 				if(rep == 'O') {
-					SetConstraintRelease(p_coverok,handle_size,TRUE);
-					SetConstraintRelease(p_discontinuityok,handle_size,FALSE);
+					SetConstraintRelease(p_coverok,seqsize,TRUE);
+					SetConstraintRelease(p_discontinuityok,seqsize,FALSE);
 					}
 				else
 					if(rep == 'B') {
-						SetConstraintRelease(p_coverok,handle_size,TRUE);
-						SetConstraintRelease(p_discontinuityok,handle_size,TRUE);
+						SetConstraintRelease(p_coverok,seqsize,TRUE);
+						SetConstraintRelease(p_discontinuityok,seqsize,TRUE);
 						}
 					else
 						if(rep == 'S') {
-							SetConstraintRelease(p_coverok,handle_size,FALSE);
-							SetConstraintRelease(p_discontinuityok,handle_size,FALSE);
+							SetConstraintRelease(p_coverok,seqsize,FALSE);
+							SetConstraintRelease(p_discontinuityok,seqsize,FALSE);
 							stepthis = TRUE;
 							}
 						else {
@@ -667,6 +667,8 @@ QUEST2:
 		if(nature_time == STRIATED) {
 			if(trace_timeset) BPPrintMessage(0,odInfo,"Calculating global drift\n");
 			for(i=1L; i <= maxseq; i++) {
+				// 2026-12-13 Beyond the columns of this sequence, DELTA is ZERO (Locate()), so nothing changes unless the last value is carried - by Claude
+				if(i > (long)(*p_imaxseq)[nseq] && (!BTflag || olddelta == ZERO)) break;
 				if((*p_DELTA)[i] > EPSILON) BTflag = TRUE;
 				else {		// Correct last streaks for which DELTA is not known
 					if(BTflag) (*p_DELTA)[i] = olddelta;

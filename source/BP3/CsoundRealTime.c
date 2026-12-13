@@ -170,6 +170,12 @@ static double CsRTLastEnd = 0.;		// end (seconds) of the last note in the score
 static double CsRTInstruments[CSRT_MAXINSTR];
 static int CsRTNumberInstruments = 0;
 static int CsRTSaidError = 0;
+// 2026-12-13 Timing report printed at the end of the performance (CsRTEnd()), to find where a delay comes from: on Windows,
+// the first notes of -da.Beethoven-fugue-b-flat-major were heard when the clock showed about 19 s, not reproduced on MacOS - by Claude
+static UInt64 CsRTOpenClock = 0, CsRTStartClock = 0;
+static double CsRTFirstSent = -1.;	// seconds from the start of the clock to the first line sent
+static double CsRTShifted = 0.;		// seconds by which late lines have shifted the performance
+static long CsRTLateLines = 0L;
 static UInt64 SCRTClockToNTP = 0;	// real-time SuperCollider: NTP time (32.32 fixed point) minus getClockTime() in the same unit
 static long OSCNoteId = 0;			// real-time OSC: number of the last note
 static long* OSCMuted = NULL;		// 2026-12-04 real-time OSC: ids of the notes not sent because of "IN Mute ON", whose /bp/env and /bp/off are not sent either - by Claude
@@ -328,6 +334,7 @@ int CsRTOpen(void) {
 		OSCCsoundAddress.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // 127.0.0.1
 		}
 START:
+	CsRTOpenClock = getClockTime();
 	CsRTQueueSize = CsRTSentSize = CsRTMidiSize = OSCCsoundQueueSize = 0L;
 	CsRTPendingLength = 0;
 	CsRTStarted = FALSE;
@@ -859,8 +866,18 @@ static int CsRTSendDue(void) {
 			CsRTFreeEvent(&e);
 			continue;
 			}
+		if(CsRTDump == NULL && CsRTFirstSent < 0.) {
+			CsRTFirstSent = ((double) now - (double) CsRTStartClock) / 1000000.;
+			BPPrintMessage(0,odInfo,"⏱ Computed %.1f s before the clock started; first notes sent %.2f s after it started\n",
+				((double) CsRTStartClock - (double) CsRTOpenClock) / 1000000.,CsRTFirstSent);
+			}
 		if(delay < 0.) {
 			// Late, e.g. because computing the item took longer than the end of the previous one: the rest of the performance is shifted
+			if(CsRTDump == NULL) {
+				CsRTShifted += -delay;
+				if(++CsRTLateLines <= 5L && delay < -0.1)
+					BPPrintMessage(0,odInfo,"⏱ Line dated %.3f s sent %.2f s late: the performance is delayed by as much\n",e.time,-delay);
+				}
 			CsRTOrigin += (UInt64)(-delay * 1000000.);
 			delay = 0.;
 			}
@@ -973,6 +990,8 @@ int CsRTFlush(int wait) {
 	if(!CsRTStarted) {
 		if(CsRTQueueSize == 0L) return OK;
 		CsRTOrigin = getClockTime() + (UInt64)(CSRT_LATENCY * 1000000.);
+		CsRTStartClock = getClockTime();
+		CsRTFirstSent = -1.; CsRTShifted = 0.; CsRTLateLines = 0L;
 		if(CsRTQueue[0].time < 0.) CsRTOrigin += (UInt64)(-CsRTQueue[0].time * 1000000.);
 		CsRTStarted = TRUE;
 		CsRTDumpDate = (CsRTQueue[0].time < 0.) ? CsRTQueue[0].time : 0.;
@@ -1073,6 +1092,8 @@ int CsRTEnd(void) {
 		}
 	if(OSCRT) OSCSendAddress("/bp/end");
 	BPPrintMessage(0,odInfo,"Real-time %s performance: %.3f seconds\n",CsRTName(),CsRTLastEnd);
+	if(CsRTDump == NULL && CsRTLateLines > 0L)
+		BPPrintMessage(0,odInfo,"⏱ %ld line(s) sent late, delaying the performance by %.2f s in all\n",CsRTLateLines,CsRTShifted);
 	CsRTStarted = FALSE;
 	CsRTLastEnd = 0.;
 	return OK;

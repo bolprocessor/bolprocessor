@@ -41,6 +41,37 @@
 
 int trace_last_is_terminal = 0;
 
+// 2026-12-13 First bytes of all note names (every convention and scale, alternative names included), so that a character
+// starting no note name skips the search of notes. Characters such as '{', '}', ',', '/' and digits were compared with the 128 names
+// of every scale: 37066 searches took about 1 s of the 4.8 s needed to play -da.Beethoven-fugue-b-flat-major, whose -to file has 50 scales.
+// The table is made again after a change of names (SetNoteNames(), _scale()), signalled by NoteNamesChanged() - by Claude
+static char NoteFirstByte[256];
+static int NoteFirstByteValid = FALSE;
+
+void NoteNamesChanged(void) {
+	NoteFirstByteValid = FALSE;
+	}
+
+static int MayStartNote(char c) {
+	int i,j,l;
+	char **h;
+	if(!NoteFirstByteValid) {
+		for(i = 0; i < 256; i++) NoteFirstByte[i] = FALSE;
+		for(i = 0; i < MAXCONVENTIONS; i++) {
+			for(j = 0; j < MAXKEY; j++) {
+				if(p_NoteLength[i] != NULL && p_NoteName[i] != NULL && (l = (*(p_NoteLength[i]))[j]) > 0
+						&& (h = (*(p_NoteName[i]))[j]) != NULL)
+					NoteFirstByte[(unsigned char)(*h)[0]] = TRUE;
+				if(p_AltNoteLength[i] != NULL && p_AltNoteName[i] != NULL && (l = (*(p_AltNoteLength[i]))[j]) > 0
+						&& (h = (*(p_AltNoteName[i]))[j]) != NULL)
+					NoteFirstByte[(unsigned char)(*h)[0]] = TRUE;
+				}
+			}
+		NoteFirstByteValid = TRUE;
+		}
+	return(NoteFirstByte[(unsigned char)c]);
+	}
+
 tokenbyte **Encode(t_gram* p_gram,int sequence,int notargument, int igram, int irul, char **pp1, char **pp2, p_context *p_pleftcontext, p_context *p_prightcontext, int *p_meta, int arg_nr, p_flaglist ***ph_flag,int quick,int *p_result) {
 	// arg_nr = 0: item 
 	// arg_nr = 1: left argument (grammar)
@@ -840,6 +871,7 @@ tokenbyte **Encode(t_gram* p_gram,int sequence,int notargument, int igram, int i
 	SEARCHNOTE:
 		// Look for simple note in current convention
 		lmax = 0;
+		if(!MayStartNote(**pp)) goto SEARCHTERMINAL; // 2026-12-13 see MayStartNote()
 		if(strlen(LastSeen_scale) > 0) {
 			ptr = LastSeen_scale;
 			for(i_scale = 1; i_scale <= NumberScales; i_scale++) {

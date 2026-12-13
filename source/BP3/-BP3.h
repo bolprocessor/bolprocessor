@@ -554,6 +554,7 @@ enum {
 // Numbers
 #define EPSILON 3L
 #define ZERO 0L
+#define MAXEXACTINT 9007199254740992.	// 2^53: integers kept in doubles (ratios of Arithmetic.c) are exact only below this value
 
 // Predefined color indexes
 #define VariableC 0
