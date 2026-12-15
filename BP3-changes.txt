@@ -6,7 +6,7 @@ https://github.com/bolprocessor/bolprocessor/blob/graphics-for-BP3/BP3-changes.t
 Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
-2026-12-05 -> 2026-12-13 (version 3.8.1)
+2026-12-05 -> 2026-12-15 (version 3.8.1)
 Interactive processes (from BP2) have been implemented again, also in real-time Csound and SuperCollider:
 https://bolprocessor.org/interactions-in-midi-and-csound/
 https://bolprocessor.org/interactive-improvisation/
@@ -20,6 +20,12 @@ https://bolprocessor.org/quick-install-windows/#compile-the-bp-exe-console-if-ne
 A few bugs in the tonal analysis algorithm have been fixed, and it has been documented:
 https://bolprocessor.org/tech-analysis-of-tonality/
 Revised the integer ratio arithmetic and the compression of the phase diagram.
+
+An installation of the Bol Processor running without MAMP or XAMPP on Windows has been developed:
+https://bolprocessor.org/quick-install-windows/
+The same installation has been rebuilt for MacOS:
+https://bolprocessor.org/quick-install-macos/
+Don't forget to downlooad the latest installers!
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/
