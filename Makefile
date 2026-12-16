@@ -41,6 +41,10 @@ else
 
     ifeq ($(UNAME_S),Darwin)
         FRAMEWORKS = -framework CoreMIDI -framework CoreFoundation
+        # 2026-12-16 Oldest MacOS on which the console runs. Otherwise it is that of the Mac compiling it.
+        # Same value as MINIMUM in macos-standalone/build-standalone.sh
+        MACOSX_DEPLOYMENT_TARGET ?= 12.0
+        export MACOSX_DEPLOYMENT_TARGET
         CURL_CONFIG = /usr/bin/curl-config
         CURL_CFLAGS := $(shell $(CURL_CONFIG) --cflags)
         CURL_LIBS   := $(shell $(CURL_CONFIG) --libs)
