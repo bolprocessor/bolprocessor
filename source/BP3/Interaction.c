@@ -71,6 +71,50 @@ static int SaidNoStartKey = FALSE;
 // instructions is reported with both lines: CheckUsedKey() (ScriptUtils.c) calls InteractionKeyTaken() and InteractionKeyConflict()
 static int ApplyingInteraction = FALSE;
 static char *InteractionCurrentLine = NULL;
+
+// 2026-12-17 Problems of the interaction file (lines ignored), shown by the window of the performance rather than written to the trace:
+// with a trace file (option --traceout, given by the interface), InteractionProblem() keeps them and writes them to the file "X_interaction"
+// (InteractionfileName, set by CreateStopFile() after the first ApplyInteraction()), read by time_poll.php and produce.php.
+// Without a trace file (command line, bptest.sh), they are printed as before with "=> Interaction file: " - Claude
+#define MAXINTERACTIONPROBLEMS 100
+char InteractionfileName[500] = {0};
+static char *InteractionProblemText[MAXINTERACTIONPROBLEMS];
+static int InteractionProblems = 0;
+static int InteractionReported = FALSE; // A problem of the current line has been reported: ApplyInteraction() adds no other message
+
+static void InteractionProblemWrite(const char* text) {
+	FILE* ptr;
+	if(InteractionfileName[0] == '\0') return;
+	ptr = my_fopen(1,InteractionfileName,"a");
+	if(ptr == NULL) return;
+	fprintf(ptr,"%s\n",text);
+	my_fclose(ptr);
+	return;
+	}
+
+void InteractionProblem(const char* format,...) {
+	char text[MAXLIN];
+	va_list args;
+	va_start(args,format);
+	vsnprintf(text,sizeof(text),format,args);
+	va_end(args);
+	if(ApplyingInteraction) InteractionReported = TRUE;
+	if(gOptions.outputFiles[ofiTraceFile].name == NULL) {
+		BPPrintMessage(0,odWarning,"=> Interaction file: %s\n",text);
+		return;
+		}
+	if(InteractionProblems < MAXINTERACTIONPROBLEMS && (InteractionProblemText[InteractionProblems] = (char*) malloc(strlen(text) + 1)) != NULL)
+		strcpy(InteractionProblemText[InteractionProblems++],text);
+	InteractionProblemWrite(text);
+	return;
+	}
+
+void InteractionProblemsFlush(void) {
+	// Called by CreateStopFile() once InteractionfileName is known: writes the problems found before
+	int i;
+	for(i = 0; i < InteractionProblems; i++) InteractionProblemWrite(InteractionProblemText[i]);
+	return;
+	}
 static char *KeyOwner[MAXCHAN+1][MAXKEY+1];	// Copy of the line that took each key, NULL if free
 static int ConflictKey = -1, ConflictChan = -1;
 
@@ -205,22 +249,37 @@ int ApplyInteraction(void) {
 		posdir = -1L; changed = keep = 0;
 		ConflictKey = ConflictChan = -1;
 		InteractionCurrentLine = *p_line;
+		InteractionReported = FALSE;
+		// 2026-12-17 "Volume V1 = D1 dB, V2 = D2 dB controller #C channel M" (or "Reverb ..."): range of a controller of instruments, spaces ignored
+		r = InstrumentRangeLine(*p_line,verbose);
+		if(r == ABORT) {
+			InteractionCurrentLine = NULL;
+			ignored++;
+			if(verbose && iline < MAXINTERACTIONLINES) InteractionLineIgnored[iline] = TRUE;
+			r = OK;
+			continue;
+			}
+		if(r == OK) {
+			InteractionCurrentLine = NULL;
+			set++;
+			continue;
+			}
 		r = ExecScriptLine(p_keyon,wInteraction,FALSE,FALSE,p_line,ZERO,&posdir,&changed,&keep);
 		InteractionCurrentLine = NULL;
 		if(r == EXIT) goto QUIT;
 		if(r != OK || InteractionIgnored) {
 			ignored++;
 			if(verbose && iline < MAXINTERACTIONLINES) InteractionLineIgnored[iline] = TRUE;
-			if(verbose) {
+			if(verbose && !InteractionReported) {
 				if(ConflictKey >= 0) {
 					char keyname[MAXLIN];
 					PrintThisNote(-1,ConflictKey,ConflictChan,wInteraction,keyname);
 					if(ConflictChan >= 0 && ConflictChan <= MAXCHAN && ConflictKey <= MAXKEY && KeyOwner[ConflictChan][ConflictKey] != NULL)
-						BPPrintMessage(0,odWarning,"=> Interaction file: “%s” ignored, because key %s is already used by “%s”\n",*p_line,keyname,KeyOwner[ConflictChan][ConflictKey]);
-					else BPPrintMessage(0,odWarning,"=> Interaction file: “%s” ignored, because key %s is already used by another instruction\n",*p_line,keyname);
+						InteractionProblem("“%s” ignored, because key %s is already used by “%s”",*p_line,keyname,KeyOwner[ConflictChan][ConflictKey]);
+					else InteractionProblem("“%s” ignored, because key %s is already used by another instruction",*p_line,keyname);
 					}
-				else if(r == OK) BPPrintMessage(0,odWarning,"=> Interaction file: “%s” has no effect in BP3, ignored\n",*p_line);
-				else BPPrintMessage(0,odWarning,"=> Interaction file: “%s” is not a valid instruction, ignored\n",*p_line);
+				else if(r == OK) InteractionProblem("“%s” has no effect in BP3, ignored",*p_line);
+				else InteractionProblem("“%s” is not a valid instruction, ignored",*p_line);
 				}
 			r = OK;
 			continue;

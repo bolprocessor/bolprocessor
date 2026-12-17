@@ -345,6 +345,7 @@ extern int CsoundRT, CsoundRTport, CsoundRTMidiDelay;
 extern int SuperColliderRT, SuperColliderResource, OSCRT;
 extern volatile int MIDIQuitRequested, PlayAgainRequested, MuteNotesOff;
 extern int InteractionIgnored;
+extern char InteractionfileName[500];
 extern int OSCCsoundPort, OSCCsoundAdvance;
 extern char* OSCCsoundInstruments;
 extern int ObjectCsPitchFormat[MAXINSTRUMENTS], ObjectCsPitchIndex[MAXINSTRUMENTS];

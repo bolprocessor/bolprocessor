@@ -89,6 +89,9 @@
 //             An instrument without panoramic gets a balance from the centre.
 //    Reverb:  multiplier of the part of the sound sent to the reverb = (value / 64)^2: 64 leaves it unchanged, 127 is 4 times (+12 dB),
 //             0 is dry.
+//    2026-12-17 Ranges: "Volume V1 = D1 dB, V2 = D2 dB controller #C channel M" (or "Reverb ...", spaces ignored) in the interaction file
+//             replaces these curves for the instruments following controller C of channel M: the level in dB is a straight line of log(value)
+//             through the two points (the default volume is 90 = 0 dB, 127 = +12 dB), and 0 is still silence or dry (InstrumentRangeLine()).
 // The values are received by Ctrl_adjust() (MIDI thread, InstrumentControlInput()), and sent by CsRTSendGains() (main thread) at most
 // every CSRT_GAININTERVAL, and for all controlled instruments at the start of each performance (KIND = gain, pan or reverb):
 //    Csound:          "@bp_KIND_N value": sets control channel "bp_KIND_N", read by the instruments with chnget
@@ -227,6 +230,11 @@ static const char* GainKindArg[CSRT_KINDS] = {"gainbus","panbus","revbus"};	// a
 static const int GainKindBus[CSRT_KINDS] = {SCRT_GAIN_BUS,SCRT_PAN_BUS,SCRT_REVERB_BUS};
 static const int GainKindNeutral[CSRT_KINDS] = {90,64,64};					// values leaving the instrument unchanged
 static void CsRTSendGains(int all);
+// 2026-12-17 Ranges of volume and reverb controllers, see InstrumentRangeLine()
+#define CSRT_MAXRANGES 64
+typedef struct { int kind, ctrl, chan, v1, v2; double d1, d2; } CsRTRange;
+static CsRTRange GainRange[CSRT_MAXRANGES];
+static int GainRanges = 0;
 
 static int CsRTSend(const char* message);
 static int CsRTSendTo(const char* message,struct sockaddr_in* p_address,int port);
@@ -1039,6 +1047,8 @@ int CsRTFlush(int wait) {
 				CsRTSleep(20L);
 				}
 			CsRTOrigin += getClockTime() - pausestart;
+			// 2026-12-17 A pause before the first line (produce.php starts in pause when MIDI controllers are to be set) is not counted in "first notes sent ... after it started"
+			if(CsRTFirstSent < 0.) CsRTStartClock += getClockTime() - pausestart;
 			}
 		if(CsRTDump == NULL && (result = CsRTScripts()) != OK) { // note 20
 			CsRTPanic();
@@ -1411,7 +1421,113 @@ void InstrumentControlReset(void) {
 	for(k = 0; k < CSRT_KINDS; k++)
 		for(i = 0; i <= CSRT_MAXGAININSTR; i++) GainChan[k][i] = 0;
 	GainAny = FALSE;
+	GainRanges = 0;
 	return;
+	}
+
+
+static const char* RangeSkipWord(const char* p,const char* word) {
+	// The position after 'word' if the text starts with it (case ignored), otherwise NULL
+	size_t n = strlen(word);
+	if(strncmp(p,word,n) == 0) return p + n;
+	return NULL;
+	}
+
+
+static const char* RangeUnit(const char* p) {
+	// 2026-12-17 Skips the word after a level ("dB", "decibels"... or none), up to "controller", a digit, ',' or ';'
+	while(isalpha((unsigned char)*p) && strncmp(p,"controller",10) != 0) p++;
+	return p;
+	}
+
+
+static const char* RangeNumber(const char* p,double* x,int integer) {
+	// A number (signed decimal unless 'integer') at p, NULL if there is none
+	char* end;
+	if(integer) {
+		long l;
+		if(!isdigit((unsigned char)*p)) return NULL;
+		l = strtol(p,&end,10);
+		*x = (double) l;
+		}
+	else {
+		if(!isdigit((unsigned char)*p) && *p != '-' && *p != '+' && *p != '.') return NULL;
+		*x = strtod(p,&end);
+		}
+	if(end == p) return NULL;
+	return end;
+	}
+
+
+int InstrumentRangeLine(const char* line,int verbose) {
+	// 2026-12-17 "Volume V1 = D1 dB, V2 = D2 dB controller #C channel M" or "Reverb ..." (optional "IN" on top, spaces and case ignored,
+	// any word or none instead of "dB"):
+	// sets the curve of the controller for the instruments it controls (GainOfValue()), whatever the order of the lines.
+	// Returns MISSED if the line is not of this kind, OK if the range is set, ABORT (the caller ignores the line) if it is incorrect.
+	char text[MAXLIN];
+	const char *p, *q;
+	int i, j, kind;
+	double v1, d1, v2, d2, c, m;
+	for(i = j = 0; line[i] != '\0' && j < MAXLIN - 2; i++) {
+		if(isspace((unsigned char)line[i])) {
+			// Numbers separated by spaces only ("64 = 0 127 = 12") are kept apart
+			if(j > 0 && (isdigit((unsigned char)text[j-1]) || text[j-1] == '.')) {
+				int k = i;
+				while(isspace((unsigned char)line[k])) k++;
+				if(isdigit((unsigned char)line[k])) text[j++] = ',';
+				}
+			continue;
+			}
+		text[j++] = (char) tolower((unsigned char)line[i]);
+		}
+	text[j] = '\0';
+	p = text;
+	if(strncmp(p,"involume",8) == 0 || strncmp(p,"inreverb",8) == 0) p += 2;
+	if((q = RangeSkipWord(p,"volume")) != NULL) kind = 0;
+	else if((q = RangeSkipWord(p,"reverb")) != NULL) kind = 2;
+	else return MISSED;
+	p = q;
+	if(!isdigit((unsigned char)*p)) return MISSED; // e.g. "IN Volume instrument N = ..."
+	if((p = RangeNumber(p,&v1,TRUE)) == NULL || *p++ != '=') goto ERR;
+	if((p = RangeNumber(p,&d1,FALSE)) == NULL) goto ERR;
+	p = RangeUnit(p);
+	if(*p == ',' || *p == ';') p++;
+	if((p = RangeNumber(p,&v2,TRUE)) == NULL || *p++ != '=') goto ERR;
+	if((p = RangeNumber(p,&d2,FALSE)) == NULL) goto ERR;
+	p = RangeUnit(p);
+	if(*p == ',' || *p == ';') p++;
+	if((p = RangeSkipWord(p,"controller")) == NULL) goto ERR;
+	if(*p == '#') p++;
+	if((p = RangeNumber(p,&c,TRUE)) == NULL) goto ERR;
+	if((p = RangeSkipWord(p,"channel")) == NULL) goto ERR;
+	if((p = RangeNumber(p,&m,TRUE)) == NULL || *p != '\0') goto ERR;
+	if(v1 < 1. || v1 > 127. || v2 < 1. || v2 > 127. || v1 == v2) {
+		if(verbose) InteractionProblem("“%s” ignored: the two values should be different, from 1 to 127 (0 is always %s)",line,(kind == 0) ? "silence" : "dry");
+		return ABORT;
+		}
+	if(c > 127. || m < 1. || m > 16.) {
+		if(verbose) InteractionProblem("“%s” ignored: the controller should be 0 to 127 and the channel 1 to 16",line);
+		return ABORT;
+		}
+	for(i = 0; i < GainRanges; i++) // A later line replaces an earlier one
+		if(GainRange[i].kind == kind && GainRange[i].ctrl == (int) c && GainRange[i].chan == (int) m) break;
+	if(i == GainRanges) {
+		if(GainRanges >= CSRT_MAXRANGES) {
+			if(verbose) InteractionProblem("“%s” ignored: too many ranges (%d at most)",line,CSRT_MAXRANGES);
+			return ABORT;
+			}
+		GainRanges++;
+		}
+	GainRange[i].kind = kind; GainRange[i].ctrl = (int) c; GainRange[i].chan = (int) m;
+	GainRange[i].v1 = (int) v1; GainRange[i].d1 = d1; GainRange[i].v2 = (int) v2; GainRange[i].d2 = d2;
+	if(verbose && TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 %s range of controller #%d channel %d: %d = %+.1f dB, %d = %+.1f dB (1 = %+.1f dB, 127 = %+.1f dB, 0 = %s)\n",
+		GainKindLabel[kind],(int) c,(int) m,(int) v1,d1,(int) v2,d2,
+		d1 + (d2 - d1) * log(1. / v1) / log(v2 / v1),d1 + (d2 - d1) * log(127. / v1) / log(v2 / v1),(kind == 0) ? "silence" : "dry");
+	return OK;
+
+	ERR:
+	if(verbose) InteractionProblem("“%s” is not a valid range, ignored. Example: Volume 64 = 0 dB, 127 = 12 dB controller #48 channel 1",line);
+	return ABORT;
 	}
 
 
@@ -1419,11 +1535,11 @@ int InstrumentControlAssign(int kind,int instrument,int controller,int chan,int 
 	// "IN Volume instrument N = controller #C channel M" (kind 0), "IN Pan instrument N = ..." (1), "IN Reverb instrument N = ..." (2)
 	if(kind < 0 || kind >= CSRT_KINDS) return MISSED;
 	if(instrument < 1 || instrument > CSRT_MAXGAININSTR) {
-		BPPrintMessage(0,odError,"=> 'IN %s instrument %d': the instrument number should be 1 to %d\n",GainKindLabel[kind],instrument,CSRT_MAXGAININSTR);
+		InteractionProblem("“IN %s instrument %d” ignored: the instrument number should be 1 to %d",GainKindLabel[kind],instrument,CSRT_MAXGAININSTR);
 		return MISSED;
 		}
 	if(GainChan[kind][instrument] > 0 && (GainChan[kind][instrument] != chan || GainCtrl[kind][instrument] != controller)) {
-		if(verbose) BPPrintMessage(0,odError,"=> 'IN %s instrument %d = controller #%d channel %d' ignored: it is already controlled by controller #%d channel %d\n",
+		if(verbose) InteractionProblem("“IN %s instrument %d = controller #%d channel %d” ignored: it is already controlled by controller #%d channel %d",
 			GainKindLabel[kind],instrument,controller,chan,GainCtrl[kind][instrument],GainChan[kind][instrument]);
 		return MISSED;
 		}
@@ -1435,9 +1551,16 @@ int InstrumentControlAssign(int kind,int instrument,int controller,int chan,int 
 	}
 
 
-static double GainOfValue(int kind,int value) {
+static double GainOfValue(int kind,int instrument,int value) {
 	// The value sent to the instrument for a value 0-127 of the controller
 	double x;
+	int i;
+	if(kind != 1 && value > 0) for(i = 0; i < GainRanges; i++) { // 2026-12-17 Range of the controller (InstrumentRangeLine())
+		if(GainRange[i].kind != kind || GainRange[i].ctrl != GainCtrl[kind][instrument] || GainRange[i].chan != GainChan[kind][instrument]) continue;
+		if(!GainReceived[kind][instrument]) return 1.; // Unchanged until the controller moves
+		x = GainRange[i].d1 + (GainRange[i].d2 - GainRange[i].d1) * log((double) value / GainRange[i].v1) / log((double) GainRange[i].v2 / GainRange[i].v1);
+		return pow(10.,x / 20.);
+		}
 	switch(kind) {
 		case 0:	// volume: 90 leaves the level unchanged (as with _volume()), 127 gives +12 dB (x^4 = 3.96), 64 about -12 dB, 0 silence
 			x = (double) value / 90.;
@@ -1472,7 +1595,7 @@ int InstrumentControlInput(int c0,int c1,int c2) {
 			if(ins >= 0 && pp_CsInstrumentName != NULL && (*pp_CsInstrumentName)[ins] != NULL && (*((*pp_CsInstrumentName)[ins]))[0] != '\0')
 				snprintf(name,sizeof(name)," (%.40s)",*((*pp_CsInstrumentName)[ins]));
 			}
-		value = GainOfValue(k,c2);
+		value = GainOfValue(k,i,c2);
 		switch(k) {
 			case 0:
 				if(c2 > 0) snprintf(text,sizeof(text),"Volume of instrument %d%s = %d, %+.1f dB (controller #%d channel %d)",i,name,c2,20. * log10(value),c1,GainChan[k][i]);
@@ -1511,7 +1634,7 @@ static void CsRTSendGains(int all) {
 		GainChanged[k][i] = FALSE;
 		GainSentTime[k][i] = now;
 		value = GainValue[k][i];
-		gain = GainOfValue(k,value);
+		gain = GainOfValue(k,i,value);
 		if(SuperColliderRT) {
 			OSCBuffer b;
 			OSCInit(&b);

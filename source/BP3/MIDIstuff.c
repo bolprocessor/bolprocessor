@@ -967,7 +967,7 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 			PedalPosition = c2;
 			SetTempo();
 			Newstatus = TRUE;
-			{ char text[100]; snprintf(text,sizeof(text),"Metronome %.3f beats/mn (controller #%d channel %d)",(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.,c1,SpeedChan); InteractionReceived(text,TRUE); }
+			{ char text[100]; snprintf(text,sizeof(text),"Metronome %.1f beats/mn (controller #%d channel %d)",(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.,c1,SpeedChan); InteractionReceived(text,TRUE); }
 			}
 		r = OK;
 		}
@@ -1061,7 +1061,7 @@ int ChangeStatus(int c0,int c1,int c2) {
 								Nalpha = 100L;
 								PedalOrigin = -1;
 								SetTempo();
-								{ char what[60]; snprintf(what,sizeof(what),"Metronome %.3f beats/mn",(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.); ReceivedKey(what,c1,TclockChan); }
+								{ char what[60]; snprintf(what,sizeof(what),"Metronome %.1f beats/mn",(Pclock > 0.) ? (60. * Qclock / Pclock) : 0.); ReceivedKey(what,c1,TclockChan); }
 						/*		ShowWindow(Window[wMetronom]);
 								BringToFront(Window[wMetronom]); */
 								Newstatus = TRUE;

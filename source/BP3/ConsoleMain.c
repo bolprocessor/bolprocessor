@@ -57,6 +57,7 @@ char TimefileName[500] = {0};
 char SpacefileName[500] = {0}; // Created by produce.php when the space bar is pressed, see CheckSpaceBar()
 char WaitSpacefileName[500] = {0}; // Created by the console while it waits for the space bar, so that produce.php can say so
 char WaitfileName[500] = {0}; // Created by the console while it waits for a note, MIDI Start, Continue or Stop, or forever, see ShowWait()
+extern char InteractionfileName[500]; // 2026-12-17 Defined in Interaction.c, see InteractionProblem()
 char ReceivedfileName[500] = {0}; // Messages received from the MIDI input and performed, see ShowInteractionReceived() (2026-12-04)
 static int WaitShown = FALSE;
 int KeepTimeFile = FALSE; // Set when the performance is stopped, so that produce.php can display its date
@@ -484,6 +485,10 @@ void CreateStopFile(void) {
 				remove(WaitfileName);
 				snprintf(ReceivedfileName,sizeof(ReceivedfileName),"%s_received",thefile);
 				remove(ReceivedfileName);
+				// 2026-12-17 Problems of the interaction file, shown by the window of the performance (see InteractionProblem() in Interaction.c)
+				snprintf(InteractionfileName,sizeof(InteractionfileName),"%s_interaction",thefile);
+				remove(InteractionfileName);
+				InteractionProblemsFlush();
 				}
 			else BPPrintMessage(0,odError, "=> Memory allocation failed for new_thefile in CreateStopFile()\n");
 			free(thefile);
