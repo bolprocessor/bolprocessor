@@ -78,6 +78,12 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
         IN Reverb instrument 1 = controller #20 channel 1
     Pan: 64 leaves the position of the score unchanged, 0 is fully left, 127 fully right.
     Reverb: 64 leaves the send unchanged, 127 sends 4 times more to the reverb, 0 is dry.
+• The range of a volume controller may be set by the levels of two of its values, in
+    decibels (spaces ignored; any word, or none, after the levels; 0 is still silence;
+    until the controller moves, the level is unchanged):
+        Volume 64 = 0 dB, 127 = 12 dB controller #48 channel 1
+    The default range is "Volume 90 = 0 dB, 127 = 12 dB". The same line starting with
+    "Reverb" sets the range of a reverb controller (default "Reverb 64 = 0 dB, 127 = 12 dB").
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful

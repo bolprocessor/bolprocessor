@@ -22,6 +22,8 @@ An installation of the Bol Processor running without MAMP or XAMPP on Windows ha
 https://bolprocessor.org/quick-install-windows/
 The same installation has been rebuilt for MacOS:
 https://bolprocessor.org/quick-install-macos/
+And created for Linux:
+https://bolprocessor.org/quick-install-linux/
 Don't forget to downlooad the latest installers!
 
 Don't forget to update the PHP interface:
