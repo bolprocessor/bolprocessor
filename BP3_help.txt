@@ -98,9 +98,24 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     with the same name: volume, pan, reverb and K values start where its faders are,
     instead of waiting for them to move. Other controllers ignore the request.
     Without an answer, a message says that the positions were not received.
-• Faders, knobs and groups of pads work with any MIDI controller; only the reading
-    of the faders and the lights of the pads are specific to the APC mini mk2.
+• Which MIDI controllers? With any controller:
+    - faders and knobs sending controller messages set K values, the tempo, and the
+      volume, pan and reverb of instruments: write their controller numbers and channel
+      in the interaction file;
+    - pads or keys sending notes choose options with "IN Choose": write their key numbers.
+    With the AKAI APC mini mk2 only:
+    - reading the faders at the start: MIDI has no standard way to ask a controller
+      where its faders are, so other controllers act once their faders move;
+    - lights of the pads: they follow the colour codes of the APC mini mk2.
+• A MIDI output with the same name as an input receives only the request and the lights
+    if the interaction file has groups of pads. Otherwise it also receives the music,
+    so a device used as input and output (e.g. a piano) plays as usual.
+• If Ableton Live uses the same controller as a control surface, Live also reacts to
+    its pads and faders and sends its own lights. While the Bol Processor uses it,
+    set its Control Surface to None in Live's MIDI settings, and Track and Remote
+    to Off for its ports.
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#which-controllers
+    and https://bolprocessor.org/ableton-live/#which-controllers
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful
