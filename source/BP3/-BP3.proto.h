@@ -488,6 +488,7 @@ int PadGroupsEnd(void);
 void ControllerValueReceived(int,int,int);
 int ControllerValuesApplied(void);
 void ControllerSysExReceived(const unsigned char*,int,int);
+int ControllerSysExBytes(const unsigned char*,int,int);
 int FadersRequest(void);
 int CsRTGainsAssigned(void);
 void SendSysExToControllers(unsigned char*,int);

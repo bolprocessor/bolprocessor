@@ -1074,7 +1074,7 @@ void closeMIDISystem() {
 				// 2026-12-17 e.g. the positions of the faders of the controller (ControllerSysExReceived(), PadGroups.c). The buffer is given back to the input,
 				// except when it is returned by midiInReset() (closing): then nothing was recorded
 				if(midiHdr != NULL && midiHdr->dwBytesRecorded > 0) {
-					ControllerSysExReceived((const unsigned char*) midiHdr->lpData,(int) midiHdr->dwBytesRecorded,index);
+					ControllerSysExBytes((const unsigned char*) midiHdr->lpData,(int) midiHdr->dwBytesRecorded,index);
 					midiHdr->dwBytesRecorded = 0;
 					midiInAddBuffer(hMidiIn,midiHdr,sizeof(MIDIHDR));
 					}
@@ -1106,9 +1106,11 @@ void closeMIDISystem() {
 			return;  // Early exit if packet is NULL
 			}
 		for(unsigned int i = 0; i < packetList->numPackets; i++) {
-			if(packet->length > 0 && packet->data[0] == 0xF0) {
-				// 2026-12-17 SysEx, e.g. the positions of the faders of the controller (ControllerSysExReceived(), PadGroups.c)
-				ControllerSysExReceived((const unsigned char*) packet->data,(int) packet->length,index);
+			if(ControllerSysExBytes((const unsigned char*) packet->data,(int) packet->length,index)) {
+				// 2026-12-17 SysEx, e.g. the positions of the faders of the controller (PadGroups.c). 2026-12-18 Also its continuation packets
+				}
+			else if(packet->length > 0 && packet->data[0] < 0x80) {
+				// 2026-12-18 Data bytes without a status byte (e.g. a piece of a SysEx message not recognised): not a MIDI message
 				}
 			else if(AcceptEvent(ByteToInt(packet->data[0]),index)) {
 				HandleInputEvent(packet,&e,index);
@@ -1250,7 +1252,7 @@ void closeMIDISystem() {
 				break;
 			case SND_SEQ_EVENT_SYSEX:
 				// 2026-12-17 e.g. the positions of the faders of the controller (ControllerSysExReceived(), PadGroups.c)
-				ControllerSysExReceived((const unsigned char*) ev->data.ext.ptr,(int) ev->data.ext.len,index);
+				ControllerSysExBytes((const unsigned char*) ev->data.ext.ptr,(int) ev->data.ext.len,index);
 				goto SORTIE;
 			case SND_SEQ_EVENT_SENSING:
 				e.status = 0xFE;  // Active Sensing

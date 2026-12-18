@@ -97,6 +97,7 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
 • The faders of the AKAI APC mini mk2 are read at the start if it is also a MIDI output
     with the same name: volume, pan, reverb and K values start where its faders are,
     instead of waiting for them to move. Other controllers ignore the request.
+    Without an answer, a message says that the positions were not received.
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful

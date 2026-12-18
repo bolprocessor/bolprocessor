@@ -542,7 +542,46 @@ static int InteractionUsesControllers(void) {
 	return(FALSE);
 	}
 
-// Called by ControllerSysExReceived() (MIDI input; MIDI thread on MacOS and Windows)
+// 2026-12-18 A SysEx message may arrive in pieces: CoreMIDI gave the answer of the APC mini mk2 in packets of 3 bytes
+// ("F0 47 7F", "4F 61 00", ...), as USB MIDI carries it, and the first version, expecting the whole message in one packet,
+// ignored it (and passed the pieces to HandleInputEvent()). ControllerSysExBytes() is given every packet of an input (MacOS),
+// every SysEx event (Linux) or buffer (Windows): it returns FALSE if the packet is not part of a SysEx message, otherwise
+// keeps its bytes until F7 and gives the whole message to ControllerSysExReceived().
+#define SYSEXMAX 128
+static unsigned char SysExBuffer[MAXPORTS][SYSEXMAX];
+static int SysExLength[MAXPORTS];
+static char InSysEx[MAXPORTS];
+
+int ControllerSysExBytes(const unsigned char* data,int length,int index) {
+	int i,b;
+	if(data == NULL || length <= 0 || index < 0 || index >= MAXPORTS) return(FALSE);
+	if(!InSysEx[index] && data[0] != 0xF0) return(FALSE);
+	for(i = 0; i < length; i++) {
+		b = data[i];
+		if(b >= 0xF8) continue; // Real-time messages may come in the middle of a SysEx message
+		if(b == 0xF0) {
+			InSysEx[index] = TRUE;
+			SysExLength[index] = 0;
+			SysExBuffer[index][SysExLength[index]++] = b;
+			continue;
+			}
+		if(!InSysEx[index]) continue;
+		if(b == 0xF7) {
+			if(SysExLength[index] < SYSEXMAX) SysExBuffer[index][SysExLength[index]++] = b;
+			InSysEx[index] = FALSE;
+			ControllerSysExReceived(SysExBuffer[index],SysExLength[index],index);
+			continue;
+			}
+		if(b & 0x80) { // Another status byte: the message was cut
+			InSysEx[index] = FALSE;
+			continue;
+			}
+		if(SysExLength[index] < SYSEXMAX) SysExBuffer[index][SysExLength[index]++] = b;
+		}
+	return(TRUE);
+	}
+
+// Called by ControllerSysExBytes() with a whole SysEx message (MIDI thread on MacOS and Windows)
 void ControllerSysExReceived(const unsigned char* data,int length,int index) {
 	int i,n,v,effect;
 	MIDI_Event e;
@@ -596,6 +635,10 @@ int FadersRequest(void) {
 #endif
 		}
 	if(FadersAnswered) BPPrintMessage(0,odInfo,"👉 Positions of the faders read from the controller: %s\n",FadersText);
-	else if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 The controller did not give the positions of its faders (only the APC mini mk2 is known to do it)\n");
+	else {
+		// 2026-12-18 Said in all cases, as asked by the project owner: otherwise a failure looked like a success
+		BPPrintMessage(0,odWarning,"👉 The positions of the faders could not be read: the controller did not answer within %.1f s. The faders will act when they move. Only the AKAI APC mini mk2 is known to answer.\n",FADERSWAIT / 1000.);
+		InteractionReceived("Positions of the faders not received: the faders will act when they move",FALSE);
+		}
 	return(OK);
 	}
