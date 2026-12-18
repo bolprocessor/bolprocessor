@@ -590,7 +590,7 @@ int stop(int now,char* where) {
 		WriteTimeFile(TRUE);
 		KeepTimeFile = TRUE;
 		Improvize = PlayAllChunks = FALSE;
-		BPPrintMessage(1,odInfo,"👉 Received the MIDI key that stops the performance (IN Quit, during “%s”)\n",where);
+		BPPrintMessage(1,odInfo,"👉 Received the MIDI key that stops the performance (IN Quit, during « %s »)\n",where);
 		Panic = EmergencyExit = TRUE;
 		my_fclose(CapturePtr);
 		CapturePtr = NULL;
@@ -608,7 +608,7 @@ int stop(int now,char* where) {
 		WriteTimeFile(TRUE);
 		KeepTimeFile = TRUE;
 		Improvize = PlayAllChunks = FALSE;
-		my_sprintf(Message,"Found 'stop' file (during “%s”): %s",where,StopfileName);
+		my_sprintf(Message,"Found 'stop' file (during « %s »): %s",where,StopfileName);
 		Notify(Message,0);
 		strcpy(Message,"");
 		Panic = EmergencyExit = TRUE;
@@ -1585,7 +1585,14 @@ int ApplyArgs(BPConsoleOpts* opts) {
 		BPPrintMessage(0,odInfo, "Random seed = %u\n", Seed);
 		ResetRandom();
 		}
-	
+	if(opts->outputFiles[ofiProdItems].name == NULL && opts->outputFiles[ofiTraceFile].name != NULL
+			&& (rtMIDI || CsoundRT) && !CsRTDumping() && !WriteEventListfile
+			&& opts->outputFiles[ofiMidiFile].name == NULL && opts->outputFiles[ofiCsScore].name == NULL) { // OutCsound is also set by real-time Csound, SuperCollider and OSC
+		// 2026-12-18 In real time with no output file (the interface: real-time MIDI, Csound, SuperCollider, OSC), the items produced
+		// were written among the messages of the console ("Show process"), e.g. hundreds of lines {stand _ _ _, - - - -, - - - -} in an improvisation.
+		// They are no longer written. Run from a terminal (no --traceout), the console still displays them.
+		SetOutputDestinations(odDisplay,NULL);
+		}
 	return OK;
 	}
 
@@ -2025,7 +2032,7 @@ int PrepareProdItemsDestination(BPConsoleOpts* opts) {
 			BPPrintMessage(0,odError, "=> Could not open file for output %s\n", opts->outputFiles[ofiProdItems].name);
 			return MISSED;
 			}
-		SetOutputDestinations(odDisplay,outPtr);	
+		SetOutputDestinations(odDisplay,outPtr);
 		}
 	return OK;
 	}

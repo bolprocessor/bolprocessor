@@ -2847,7 +2847,7 @@ int MakeEmptyTokensSilent(tokenbyte ***pp_buff,double *p_maxseqapprox) {
 		if(trace_make_silent && j > 0 && j < Jbol && m > 1) BPPrintMessage(0,odInfo,"@@@ Sound-object « %s », m = %d, p = %d, Jbol = %d, SilentObject = %d\n",*(*p_Bol)[j],m,p,Jbol,(*p_SilentObject)[j]);
 		if(m == T4) { // 2026-03-23
 			if(trace_make_silent)
-				BPPrintMessage(0,odInfo,"@@@ Variable “%s” converted to silent sound-object\n",*(*p_Var)[p]);
+				BPPrintMessage(0,odInfo,"@@@ Variable « %s » converted to silent sound-object\n",*(*p_Var)[p]);
 			int oldJbol = Jbol;
 			p = CreateBol(TRUE,FALSE,(char**)(*p_Var)[p],FALSE,FALSE,BOL);
 			if(Jbol > oldJbol) {

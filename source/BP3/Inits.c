@@ -738,21 +738,21 @@ int ReadJason(int* p_im, char* key, char the_array[][MAX_STRINGLISTS_LEN]) {
 		snprintf(path, sizeof(path), "php/%s", StringsJason);
 		json_data = read_file(path);
 		if(!json_data) {
-			BPPrintMessage(0,odError,"=> Could not find file “%s”\n",StringsJason);
+			BPPrintMessage(0,odError,"=> Could not find file « %s »\n",StringsJason);
 			Panic = TRUE;
 			return ABORT;
 			}
 		}
 	cJSON *json = cJSON_Parse(json_data);
 	if(!json) {
-		BPPrintMessage(0,odError,"=> Could not parse “%s”: %s\n",StringsJason,cJSON_GetErrorPtr());
+		BPPrintMessage(0,odError,"=> Could not parse « %s »: %s\n",StringsJason,cJSON_GetErrorPtr());
 		free(json_data);
 		Panic = TRUE;
 		return ABORT;
 		}
 	cJSON *scriptCommandArray = cJSON_GetObjectItem(json,key);
 	if(!cJSON_IsArray(scriptCommandArray)) {
-		BPPrintMessage(0,odError,"=> “%s” was not found in “%s”\n",key,StringsJason);
+		BPPrintMessage(0,odError,"=> « %s » was not found in « %s »\n",key,StringsJason);
 		cJSON_Delete(json);
 		free(json_data);
 		Panic = TRUE;
@@ -761,7 +761,7 @@ int ReadJason(int* p_im, char* key, char the_array[][MAX_STRINGLISTS_LEN]) {
 	cJSON *item;
 	cJSON_ArrayForEach(item,scriptCommandArray) {
 		if(i >= MAX_STRINGLISTS_NUMBER) {
-			BPPrintMessage(0,odError,"=> Too many “%s” in “%s”\n",key,StringsJason);
+			BPPrintMessage(0,odError,"=> Too many « %s » in « %s »\n",key,StringsJason);
 			break;
 			}
 		if(cJSON_IsString(item)) {

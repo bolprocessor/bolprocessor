@@ -759,7 +759,7 @@ int FindCsoundInstrument(char* line) {
 	//	BPPrintMessage(0,odInfo,"InstrumentName[%d] = %s\n",j,(*(*pp_CsInstrumentName)[j]),j);
 	//	if(Mystrcmp((*pp_CsInstrumentName)[j],line) == 0) break;
 		if(strcmp(*((*pp_CsInstrumentName)[j]),line) == 0) {
-			if(trace_find_instrument) BPPrintMessage(0,odInfo,"@§ found instrument name j = %d “%s”\n",j,line);
+			if(trace_find_instrument) BPPrintMessage(0,odInfo,"@§ found instrument name j = %d « %s »\n",j,line);
 			break;
 			}
 		}

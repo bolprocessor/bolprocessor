@@ -1525,18 +1525,18 @@ int InstrumentRangeLine(const char* line,int verbose) {
 	if((p = RangeSkipWord(p,"channel")) == NULL) goto ERR;
 	if((p = RangeNumber(p,&m,TRUE)) == NULL || *p != '\0') goto ERR;
 	if(v1 < 1. || v1 > 127. || v2 < 1. || v2 > 127. || v1 == v2) {
-		if(verbose) InteractionProblem("“%s” ignored: the two values should be different, from 1 to 127 (0 is always %s)",line,(kind == 0) ? "silence" : "dry");
+		if(verbose) InteractionProblem("« %s » ignored: the two values should be different, from 1 to 127 (0 is always %s)",line,(kind == 0) ? "silence" : "dry");
 		return ABORT;
 		}
 	if(c > 127. || m < 1. || m > 16.) {
-		if(verbose) InteractionProblem("“%s” ignored: the controller should be 0 to 127 and the channel 1 to 16",line);
+		if(verbose) InteractionProblem("« %s » ignored: the controller should be 0 to 127 and the channel 1 to 16",line);
 		return ABORT;
 		}
 	for(i = 0; i < GainRanges; i++) // A later line replaces an earlier one
 		if(GainRange[i].kind == kind && GainRange[i].ctrl == (int) c && GainRange[i].chan == (int) m) break;
 	if(i == GainRanges) {
 		if(GainRanges >= CSRT_MAXRANGES) {
-			if(verbose) InteractionProblem("“%s” ignored: too many ranges (%d at most)",line,CSRT_MAXRANGES);
+			if(verbose) InteractionProblem("« %s » ignored: too many ranges (%d at most)",line,CSRT_MAXRANGES);
 			return ABORT;
 			}
 		GainRanges++;
@@ -1549,7 +1549,7 @@ int InstrumentRangeLine(const char* line,int verbose) {
 	return OK;
 
 	ERR:
-	if(verbose) InteractionProblem("“%s” is not a valid range, ignored. Example: Volume 64 = 0 dB, 127 = 12 dB controller #48 channel 1",line);
+	if(verbose) InteractionProblem("« %s » is not a valid range, ignored. Example: Volume 64 = 0 dB, 127 = 12 dB controller #48 channel 1",line);
 	return ABORT;
 	}
 

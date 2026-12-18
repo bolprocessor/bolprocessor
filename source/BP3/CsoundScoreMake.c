@@ -681,7 +681,7 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 			iarg = (*instrparamlist)[ip].startindex;
 			if(iarg < 0) continue;
 			if(trace_cs_scoremake)
-				BPPrintMessage(0,odInfo,"&& i = %d, paramindex = %d, ip = %d, ipmax = %d, iarg = %d, nseq = %d, kcurrentinstance = %d, key = %d, ins = %d,  name = “%s”, numberparams = %d, paramnameindex = %d\n",i,paramindex,ip,(*p_CsInstrument)[ins].ipmax,iarg,nseq,kcurrentinstance,(j - 16384),ins,*((*p_StringConstant)[paramnameindex]),(*perf)->numberparams,paramnameindex);
+				BPPrintMessage(0,odInfo,"&& i = %d, paramindex = %d, ip = %d, ipmax = %d, iarg = %d, nseq = %d, kcurrentinstance = %d, key = %d, ins = %d,  name = « %s », numberparams = %d, paramnameindex = %d\n",i,paramindex,ip,(*p_CsInstrument)[ins].ipmax,iarg,nseq,kcurrentinstance,(j - 16384),ins,*((*p_StringConstant)[paramnameindex]),(*perf)->numberparams,paramnameindex);
 			//	BPPrintMessage(0,odInfo,"&& i = %d, paramindex = %d, ip = %d, ipmax = %d, iarg = %d, nseq = %d, kcurrentinstance = %d, key = %d, ins = %d, numberparams = %d\n",i,paramindex,ip,(*p_CsInstrument)[ins].ipmax,iarg,nseq,kcurrentinstance,(j - 16384),ins,(*perf)->numberparams);
 			// BPPrintMessage(0,odInfo,"paramindex = %d, (*perf)->numberparams = %d\n",paramindex,(*perf)->numberparams);
 			if(paramindex >= (*perf)->numberparams) continue;

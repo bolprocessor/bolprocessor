@@ -159,11 +159,11 @@ int CompileGlossary(void) {
 				MystrcpyStringToHandle(&p_line,p);
 				posdirl = -1L; changed = keep = 0;
 				if(ExecScriptLine(NULL,wGlossary,FALSE,FALSE,p_line,ZERO,&posdirl,&changed,&keep) != OK) {
-					BPPrintMessage(0,odError,"=> Glossary: incorrect instruction “%s”\n",p);
+					BPPrintMessage(0,odError,"=> Glossary: incorrect instruction « %s »\n",p);
 					errors++;
 					}
 				}
-			else BPPrintMessage(0,odWarning,"=> Glossary: line ignored (neither a definition nor a note convention): “%s”\n",p);
+			else BPPrintMessage(0,odWarning,"=> Glossary: line ignored (neither a definition nor a note convention): « %s »\n",p);
 			continue;
 			}
 		// Left argument: a single variable
@@ -171,12 +171,12 @@ int CompileGlossary(void) {
 		for(p1 = left_start; p1 < left_end && i < MAXLIN - 1; p1++) name[i++] = *p1;
 		name[i] = '\0';
 		if(name[0] == '\0' || ((name[0] < 'A' || name[0] > 'Z') && name[0] != '|')) {
-			BPPrintMessage(0,odError,"=> Glossary: the left argument must be a variable, starting with an uppercase character or '|': “%s”\n",p);
+			BPPrintMessage(0,odError,"=> Glossary: the left argument must be a variable, starting with an uppercase character or '|': « %s »\n",p);
 			errors++; continue;
 			}
 		for(i=1; name[i] != '\0'; i++) {
 			if(name[0] != '|' && !OkChar(name[i])) {
-				BPPrintMessage(0,odError,"=> Glossary: the left argument may contain only a variable: “%s”\n",p);
+				BPPrintMessage(0,odError,"=> Glossary: the left argument may contain only a variable: « %s »\n",p);
 				errors++; break;
 				}
 			}
@@ -187,7 +187,7 @@ int CompileGlossary(void) {
 		if(r == ABORT || r == EXIT) goto QUIT;
 		r = OK;
 		if(p_left == NULL || (*p_left)[0] != T4 || (*p_left)[2] != TEND || (*p_left)[3] != TEND) {
-			BPPrintMessage(0,odError,"=> Glossary: the left argument must be a single variable: “%s”\n",p);
+			BPPrintMessage(0,odError,"=> Glossary: the left argument must be a single variable: « %s »\n",p);
 			MyDisposeHandle((Handle*)&p_left);
 			errors++; continue;
 			}
@@ -197,17 +197,17 @@ int CompileGlossary(void) {
 					&& (*((*((*(GlossGram.p_subgram))[1].p_rule))[i].p_leftarg))[1] == j) break;
 			}
 		if(i <= irul) {
-			BPPrintMessage(0,odError,"=> Glossary: variable “%s” is defined more than once\n",*((*p_Var)[j]));
+			BPPrintMessage(0,odError,"=> Glossary: variable « %s » is defined more than once\n",*((*p_Var)[j]));
 			MyDisposeHandle((Handle*)&p_left);
 			errors++; continue;
 			}
 		if((*p_VarStatus)[j] & 1)
-			BPPrintMessage(0,odWarning,"=> Glossary: variable “%s” is also derived by the grammar, which is applied first\n",*((*p_Var)[j]));
+			BPPrintMessage(0,odWarning,"=> Glossary: variable « %s » is also derived by the grammar, which is applied first\n",*((*p_Var)[j]));
 		// Right argument
 		p1 = right_start;
 		while(MySpace(*p1)) p1++;
 		if(*p1 == '\0') {
-			BPPrintMessage(0,odError,"=> Glossary: empty definition of “%s”\n",*((*p_Var)[j]));
+			BPPrintMessage(0,odError,"=> Glossary: empty definition of « %s »\n",*((*p_Var)[j]));
 			MyDisposeHandle((Handle*)&p_left);
 			errors++; continue;
 			}
@@ -220,7 +220,7 @@ int CompileGlossary(void) {
 			}
 		r = OK;
 		if(p_right == NULL) {
-			BPPrintMessage(0,odError,"=> Glossary: can't make sense of the definition of “%s”: “%s”\n",*((*p_Var)[j]),p);
+			BPPrintMessage(0,odError,"=> Glossary: can't make sense of the definition of « %s »: « %s »\n",*((*p_Var)[j]),p);
 			MyDisposeHandle((Handle*)&p_left);
 			errors++; continue;
 			}
@@ -257,7 +257,7 @@ int CompileGlossary(void) {
 			for(i2=1; i2 <= irul; i2++) (*p_state)[i2] = 0;
 			if(GlossaryCircular(i,p_state)) {
 				j = (*((*((*(GlossGram.p_subgram))[1].p_rule))[i].p_leftarg))[1];
-				BPPrintMessage(0,odError,"=> Glossary: the definition of “%s” refers to itself, directly or through other definitions\n",*((*p_Var)[j]));
+				BPPrintMessage(0,odError,"=> Glossary: the definition of « %s » refers to itself, directly or through other definitions\n",*((*p_Var)[j]));
 				errors++;
 				}
 			}

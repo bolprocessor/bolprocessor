@@ -255,7 +255,7 @@ static void AlsaListMorePorts(int input, int busy[]) {
 				else BPPrintMessage(0,odInfo,"\n🎶 More MIDI output options are available:\n");
 				found = TRUE;
 				}
-			BPPrintMessage(0,odInfo,"MIDI %s = %d:%d “%s”\n",input ? "input" : "output",client,port,snd_seq_port_info_get_name(pinfo));
+			BPPrintMessage(0,odInfo,"MIDI %s = %d:%d « %s »\n",input ? "input" : "output",client,port,snd_seq_port_info_get_name(pinfo));
 			}
 		}
 	}
@@ -318,8 +318,8 @@ int initializeMIDISystem(void) {
 						BPPrintMessage(0,odError, "=> Error opening MIDI output on %s\n%s\n", MIDIoutputname[index], errorText);
 						continue;
 						}
-					if(trace_all_interactions) BPPrintMessage(0,odInfo, "MIDI output = %d: “%s” (handle: %p)", i, moc.szPname, (void*)hMIDIout[i]);
-					else BPPrintMessage(0,odInfo, "MIDI output = %d: “%s”", i, moc.szPname);
+					if(trace_all_interactions) BPPrintMessage(0,odInfo, "MIDI output = %d: « %s » (handle: %p)", i, moc.szPname, (void*)hMIDIout[i]);
+					else BPPrintMessage(0,odInfo, "MIDI output = %d: « %s »", i, moc.szPname);
 					BPPrintMessage(0,odInfo," 👉 the name of your choice\n");
 					done_output++; done_outputport[index] = 1;
 					if(MIDIoutput[index] != i) fixed = 1;
@@ -327,7 +327,7 @@ int initializeMIDISystem(void) {
 					break;
 					}
 				}
-			if(!done_outputport[index]) BPPrintMessage(0,odError,"No valid output for “%s”\n",MIDIoutputname[index]);
+			if(!done_outputport[index]) BPPrintMessage(0,odError,"No valid output for « %s »\n",MIDIoutputname[index]);
 			}
 
 		// Assign input ports to those with names
@@ -351,16 +351,16 @@ int initializeMIDISystem(void) {
 					if(resultopen != MMSYSERR_NOERROR) {
 						char errorText[256]; // Buffer to hold the error description
 						midiInGetErrorText(resultopen, errorText, sizeof(errorText)); // Get the error text
-						BPPrintMessage(0,odError, "=> Error opening MIDI input on “%s”\n%s\n", MIDIinputname[index], errorText);
+						BPPrintMessage(0,odError, "=> Error opening MIDI input on « %s »\n%s\n", MIDIinputname[index], errorText);
 						continue; // Skip to the next device
 						}
 					WinSysExBuffer(i,TRUE); // 2026-12-17 SysEx input
 					if(midiInStart(hMIDIin[i]) != MMSYSERR_NOERROR) {
-						BPPrintMessage(0,odError,"=> Error starting MIDI input on “%s”\n",MIDIinputname[index]);
+						BPPrintMessage(0,odError,"=> Error starting MIDI input on « %s »\n",MIDIinputname[index]);
 						continue; // Skip to next device
 						}
-					if(trace_all_interactions) BPPrintMessage(0,odInfo,"MIDI input = %d: “%s” (handle: %p)",i,mic.szPname,(void*)hMIDIin[i]);
-					else BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",i,mic.szPname);
+					if(trace_all_interactions) BPPrintMessage(0,odInfo,"MIDI input = %d: « %s » (handle: %p)",i,mic.szPname,(void*)hMIDIin[i]);
+					else BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »",i,mic.szPname);
 					BPPrintMessage(0,odInfo," 👉 the name of your choice\n");
 					done_input++; done_inputport[index] = 1;
 					if(MIDIinput[index] != i) fixed = 1;
@@ -373,7 +373,7 @@ int initializeMIDISystem(void) {
 					break;
 					}
 				}
-			if(!done_inputport[index]) BPPrintMessage(0,odError,"=> No valid input for “%s”\n",MIDIinputname[index]);
+			if(!done_inputport[index]) BPPrintMessage(0,odError,"=> No valid input for « %s »\n",MIDIinputname[index]);
 			}
 
 		// Assign output ports to those without names but possibly with numbers
@@ -400,7 +400,7 @@ int initializeMIDISystem(void) {
 					if(firstchoice < 0) firstchoice = i;
 					if(!found && MIDIoutput[index] == i) {
 						strcpy(MIDIoutputname[index], moc.szPname);
-						BPPrintMessage(0,odInfo, "MIDI output = %d: “%s”", i, MIDIoutputname[index]);
+						BPPrintMessage(0,odInfo, "MIDI output = %d: « %s »", i, MIDIoutputname[index]);
 						BPPrintMessage(0,odInfo," 👉 the number of your choice\n");
 						done_output++;
 						busyoutput[i] = 1;
@@ -412,7 +412,7 @@ int initializeMIDISystem(void) {
 				if(!found) {
 					if(firstchoice >= 0) {
 						midiOutGetDevCaps(firstchoice, &moc, sizeof(MIDIOUTCAPS));
-						BPPrintMessage(0,odInfo,"MIDI output = %d: “%s”",firstchoice,moc.szPname);
+						BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »",firstchoice,moc.szPname);
 						BPPrintMessage(0,odInfo," 👉 choice by default\n");
 						strcpy(MIDIoutputname[index],name);
 						done_output++;
@@ -459,7 +459,7 @@ int initializeMIDISystem(void) {
 						}
 					if(firstchoice < 0) firstchoice = i;
 					if(!found && MIDIinput[index] == i) {
-						BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",i,mic.szPname);
+						BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »",i,mic.szPname);
 						BPPrintMessage(0,odInfo," 👉 the number of your choice\n");
 						strcpy(MIDIinputname[index],mic.szPname);
 						busyinput[i] = 1;
@@ -475,7 +475,7 @@ int initializeMIDISystem(void) {
 				if(!found) {
 					if(firstchoice >= 0) {
 						midiInGetDevCaps(firstchoice, &mic, sizeof(mic));
-						BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",firstchoice,mic.szPname);
+						BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »",firstchoice,mic.szPname);
 						BPPrintMessage(0,odInfo," 👉 choice by default\n");
 						strcpy(MIDIinputname[index],mic.szPname);
 						done_input++;
@@ -504,8 +504,8 @@ int initializeMIDISystem(void) {
 				if(0 && midiOutOpen(&hMIDIout[i], i, 0,0,CALLBACK_NULL) != MMSYSERR_NOERROR) {
 					continue; // Skip to next device
 					}
-				BPPrintMessage(0,odInfo,"MIDI output = %d: “%s”\n",i,moc.szPname); 
-			//  BPPrintMessage(0,odInfo,"MIDI output = %d: “%s” (handle %p)\n",i,moc.szPname,(void*)hMIDIout[i]);
+				BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »\n",i,moc.szPname); 
+			//  BPPrintMessage(0,odInfo,"MIDI output = %d: « %s » (handle %p)\n",i,moc.szPname,(void*)hMIDIout[i]);
 			//  midiOutClose(hMIDIout[i]);
 				hMIDIout[i] = NULL;
 				}
@@ -518,8 +518,8 @@ int initializeMIDISystem(void) {
 				if(0 && midiInOpen(&hMIDIin[i], i, (DWORD_PTR)MyMIDIInProc, (DWORD_PTR) i, CALLBACK_FUNCTION) != MMSYSERR_NOERROR) {
 					continue; // Skip to next device
 					}
-				BPPrintMessage(0,odInfo,"MIDI intput = %d: “%s”\n",i,mic.szPname);
-				// BPPrintMessage(0,odInfo,"MIDI intput = %d: “%s” (handle %p)\n",i,mic.szPname,(void*)hMIDIin[i]);
+				BPPrintMessage(0,odInfo,"MIDI intput = %d: « %s »\n",i,mic.szPname);
+				// BPPrintMessage(0,odInfo,"MIDI intput = %d: « %s » (handle %p)\n",i,mic.szPname,(void*)hMIDIin[i]);
 				// midiInClose(hMIDIin[i]);
 				hMIDIin[i] = NULL;
 				}
@@ -581,7 +581,7 @@ int initializeMIDISystem(void) {
 				if(MIDIObjectGetStringProperty(outputdestination, kMIDIPropertyName, &endpointName) == noErr) {
 					CFStringGetCString(endpointName, name, sizeof(name), kCFStringEncodingUTF8);
 					if(strcmp(name,MIDIoutputname[index]) == 0) {
-						BPPrintMessage(0,odInfo,"MIDI output = %d: “%s”",i,name);
+						BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »",i,name);
 						BPPrintMessage(0,odInfo," 👉 the name of your choice\n");
 						done_output++; done_outputport[index] = 1;
 						if(MIDIoutput[index] != i) fixed = 1;
@@ -613,7 +613,7 @@ int initializeMIDISystem(void) {
 					// sources and destinations are numbered separately, so a controller used as input and output (e.g. "Control" of the
 					// APC mini mk2, whose pads are lit by the output, see PadGroups.c) lost its input whenever both had the same index - fixed by Claude
 					if(strcmp(name,MIDIinputname[index]) == 0) {
-						BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",i,name);
+						BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »",i,name);
 						BPPrintMessage(0,odInfo," 👉 the name of your choice\n");
 						done_input++; done_inputport[index] = 1;
 						if(MIDIinput[index] != i) fixed = 1;
@@ -650,7 +650,7 @@ int initializeMIDISystem(void) {
 						CFStringGetCString(endpointName, name, sizeof(name), kCFStringEncodingUTF8);
 						if(firstchoice < 0) firstchoice = i;
 						if(!found && MIDIoutput[index] == i) {
-							BPPrintMessage(0,odInfo,"MIDI output = %d: “%s”",i,name);
+							BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »",i,name);
 							BPPrintMessage(0,odInfo," 👉 the number of your choice\n");
 							strcpy(MIDIoutputname[index],name);
 							done_output++;
@@ -668,7 +668,7 @@ int initializeMIDISystem(void) {
 						endpointName = NULL;
 						if(MIDIObjectGetStringProperty(outputdestination, kMIDIPropertyName, &endpointName) == noErr) {
 							CFStringGetCString(endpointName, name, sizeof(name), kCFStringEncodingUTF8);
-							BPPrintMessage(0,odInfo,"MIDI output = %d: “%s”",firstchoice,name);
+							BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »",firstchoice,name);
 							BPPrintMessage(0,odInfo," 👉 choice by default\n");
 							strcpy(MIDIoutputname[index],name);
 							done_output++;
@@ -706,7 +706,7 @@ int initializeMIDISystem(void) {
 						if(busyforoutput) continue;
 						if(firstchoice < 0) firstchoice = i;
 						if(!found && MIDIinput[index] == i) {
-							BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",i,name);
+							BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »",i,name);
 							BPPrintMessage(0,odInfo," 👉 the number of your choice\n");
 							strcpy(MIDIinputname[index],name);
 							done_input++;
@@ -731,7 +731,7 @@ int initializeMIDISystem(void) {
 						endpointName = NULL;
 						if(MIDIObjectGetStringProperty(inputdestination, kMIDIPropertyName, &endpointName) == noErr) {
 							CFStringGetCString(endpointName, name, sizeof(name), kCFStringEncodingUTF8);
-							BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",firstchoice,name);
+							BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »",firstchoice,name);
 							BPPrintMessage(0,odInfo," 👉 choice by default\n");
 							strcpy(MIDIinputname[index],name);
 							done_input++;
@@ -764,7 +764,7 @@ int initializeMIDISystem(void) {
 				endpointName = NULL;
 				if(MIDIObjectGetStringProperty(outputdestination, kMIDIPropertyName, &endpointName) == noErr) {
 					CFStringGetCString(endpointName, name, sizeof(name), kCFStringEncodingUTF8);
-					BPPrintMessage(0,odInfo,"MIDI output = %d: “%s”\n",i,name);
+					BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »\n",i,name);
 					}
 				}
 			}
@@ -776,7 +776,7 @@ int initializeMIDISystem(void) {
 				endpointName = NULL;
 				if(MIDIObjectGetStringProperty(inputdestination, kMIDIPropertyName, &endpointName) == noErr) {
 					CFStringGetCString(endpointName, name, sizeof(name), kCFStringEncodingUTF8);
-					BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”\n",i,name);
+					BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »\n",i,name);
 					}
 				}
 			}
@@ -787,7 +787,7 @@ int initializeMIDISystem(void) {
 		char somename[64];
 		BPPrintMessage(0,odInfo,"\n🎹 Setting up Linux MIDI system\n");
 		if((error = snd_seq_open(&Seq_handle, "default", SND_SEQ_OPEN_DUPLEX, 0)) < 0) {
-			BPPrintMessage(0,odError, "=> Error opening ALSA sequencer “%s”\n", snd_strerror(error));
+			BPPrintMessage(0,odError, "=> Error opening ALSA sequencer « %s »\n", snd_strerror(error));
 			return ABORT;
 			}
 		snd_seq_set_client_name(Seq_handle, "BP3 client");
@@ -817,8 +817,8 @@ int initializeMIDISystem(void) {
 				if(pass != 1 && pass < 3 && MIDIinput[index] < 0) continue;
 				if(AlsaFindPort(TRUE,index,pass,busyinput,&client,&port_id,name) != OK) continue;
 				if((result = snd_seq_connect_from(Seq_handle, In_port[index], client, port_id)) < 0)
-					BPPrintMessage(0,odError,"=> Error connecting MIDI input %d:%d “%s”: %s\n",client,port_id,name,snd_strerror(result));
-				BPPrintMessage(0,odInfo,"MIDI input = %d:%d “%s” 👉 %s\n",client,port_id,name,how[pass]);
+					BPPrintMessage(0,odError,"=> Error connecting MIDI input %d:%d « %s »: %s\n",client,port_id,name,snd_strerror(result));
+				BPPrintMessage(0,odInfo,"MIDI input = %d:%d « %s » 👉 %s\n",client,port_id,name,how[pass]);
 				if(MIDIinput[index] != client || MIDIinputport[index] != port_id) fixed = 1;
 				if(strcmp(MIDIinputname[index],name) != 0) changed = 1;
 				MIDIinput[index] = client;
@@ -830,7 +830,7 @@ int initializeMIDISystem(void) {
 				}
 			}
 		for(index = 0; index < MaxInputPorts; index++)
-			if(!busyinput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI input “%s”\n",MIDIinputname[index]);
+			if(!busyinput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI input « %s »\n",MIDIinputname[index]);
 
 		// Outputs: by name and client:port, by name, by client:port, then by default
 		for(pass = 0; pass < 4; pass++) {
@@ -840,10 +840,10 @@ int initializeMIDISystem(void) {
 				if(pass != 1 && pass < 3 && MIDIoutput[index] < 0) continue;
 				if(AlsaFindPort(FALSE,index,pass,busyoutput,&client,&port_id,name) != OK) continue;
 				if((result = snd_seq_connect_to(Seq_handle, Out_port[index], client, port_id)) < 0) {
-					BPPrintMessage(0,odError,"=> Error connecting to MIDI output %d:%d “%s”: %s\n",client,port_id,name,snd_strerror(result));
+					BPPrintMessage(0,odError,"=> Error connecting to MIDI output %d:%d « %s »: %s\n",client,port_id,name,snd_strerror(result));
 					return ABORT;
 					}
-				BPPrintMessage(0,odInfo,"MIDI output = %d:%d “%s” 👉 %s\n",client,port_id,name,how[pass]);
+				BPPrintMessage(0,odInfo,"MIDI output = %d:%d « %s » 👉 %s\n",client,port_id,name,how[pass]);
 				if(MIDIoutput[index] != client || MIDIoutputport[index] != port_id) fixed = 1;
 				if(strcmp(MIDIoutputname[index],name) != 0) changed = 1;
 				MIDIoutput[index] = client;
@@ -854,7 +854,7 @@ int initializeMIDISystem(void) {
 				}
 			}
 		for(index = 0; index < MaxOutputPorts; index++)
-			if(!busyoutput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI output “%s”\n",MIDIoutputname[index]);
+			if(!busyoutput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI output « %s »\n",MIDIoutputname[index]);
 
 		// Set non-blocking mode using snd_seq_nonblock()
 		if(Interactive) snd_seq_nonblock(Seq_handle, 1);  // 1 turns on non-blocking mode

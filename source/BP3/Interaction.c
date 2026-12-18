@@ -285,11 +285,11 @@ int ApplyInteraction(void) {
 					char keyname[MAXLIN];
 					PrintThisNote(-1,ConflictKey,ConflictChan,wInteraction,keyname);
 					if(ConflictChan >= 0 && ConflictChan <= MAXCHAN && ConflictKey <= MAXKEY && KeyOwner[ConflictChan][ConflictKey] != NULL)
-						InteractionProblem("“%s” ignored, because key %s is already used by “%s”",*p_line,keyname,KeyOwner[ConflictChan][ConflictKey]);
-					else InteractionProblem("“%s” ignored, because key %s is already used by another instruction",*p_line,keyname);
+						InteractionProblem("« %s » ignored, because key %s is already used by « %s »",*p_line,keyname,KeyOwner[ConflictChan][ConflictKey]);
+					else InteractionProblem("« %s » ignored, because key %s is already used by another instruction",*p_line,keyname);
 					}
-				else if(r == OK) InteractionProblem("“%s” has no effect in BP3, ignored",*p_line);
-				else InteractionProblem("“%s” is not a valid instruction, ignored",*p_line);
+				else if(r == OK) InteractionProblem("« %s » has no effect in BP3, ignored",*p_line);
+				else InteractionProblem("« %s » is not a valid instruction, ignored",*p_line);
 				}
 			r = OK;
 			continue;
@@ -302,7 +302,7 @@ int ApplyInteraction(void) {
 	if(verbose) FadersRequest(); // 2026-12-17 Positions of the faders of the controller (APC mini mk2), before the lights of the pads (PadGroups.c)
 	PadGroupsApplied(); // 2026-12-17 Parameters and lights of the groups of pads
 	if(verbose) {
-		BPPrintMessage(0,odInfo,"👉 Interaction file “%s”: %d instruction(s) set",FileName[wInteraction],set);
+		BPPrintMessage(0,odInfo,"👉 Interaction file « %s »: %d instruction(s) set",FileName[wInteraction],set);
 		if(ignored > 0) BPPrintMessage(0,odInfo,", %d ignored",ignored);
 		BPPrintMessage(0,odInfo,"\n");
 		if(!rtMIDI) BPPrintMessage(0,odInfo,"👉 These interactions only act on MIDI messages received in real time (MIDI input)\n");
@@ -429,8 +429,8 @@ int OnKeyExecute(void) {
 		x = OnKeyQueue[OnKeyQueueOut];
 		OnKeyQueueOut = (OnKeyQueueOut + 1) % ONKEYQUEUE;
 		if(p_Script == NULL || x < 0 || (*p_Script)[x] == NULL) continue;
-		if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 Key received: executing “%s”\n",*((*p_Script)[x]));
-		{ char text[200]; snprintf(text,sizeof(text),"Executing “%s”",*((*p_Script)[x])); InteractionReceived(text,FALSE); } // 2026-12-04 Shown in the window of the performance - Claude
+		if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 Key received: executing « %s »\n",*((*p_Script)[x]));
+		{ char text[200]; snprintf(text,sizeof(text),"Executing « %s »",*((*p_Script)[x])); InteractionReceived(text,FALSE); } // 2026-12-04 Shown in the window of the performance - Claude
 		jdummy = 0L;
 		r = ExecScriptLine(NULL,wScript,FALSE,TRUE,(*p_Script)[x],jdummy,&jdummy,&idummy,&idummy);
 		if(r == ABORT || r == EXIT) break;

@@ -181,13 +181,13 @@ int CreateEventScript(char *x,int quick) {
 		return(ABORT);
 		}
 	diff = TRUE;
-	if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Creating script instruction during compilation from “%s”\n",x);
+	if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Creating script instruction during compilation from « %s »\n",x);
 	if(!quick && Jscriptline > 0) {
 	// quick is TRUE in the second argument of glossary instructions
 		for(i=0; i < Jscriptline; i++) {
 			if((diff = Mystrcmp((*p_Script)[i],x)) == 0) {
 			//	diff = FALSE;
-				BPPrintMessage(0,odInfo,"This script instruction already exists: “%s”\n",x);
+				BPPrintMessage(0,odInfo,"This script instruction already exists: « %s »\n",x);
 				break;
 				}
 			}
@@ -210,7 +210,7 @@ int CreateEventScript(char *x,int quick) {
 		i = Jscriptline;
 		check = quick; // If equal to zero it will create a script entry
 		if(ExecScriptLine(NULL,-1,check,FALSE,ptr,dummy,&dummy,&j,&j) != OK) {
-			my_sprintf(Message,"This script instruction is not valid: “%s”\n",x);
+			my_sprintf(Message,"This script instruction is not valid: « %s »\n",x);
 			Print(wTrace,Message);
 			BPPrintMessage(0,odError,Message);
 			Jscriptline--;
@@ -220,7 +220,7 @@ int CreateEventScript(char *x,int quick) {
 			return(ABORT);
 			}
 		else {
-			if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Created script instruction: [%d] “%s”\n",Jscriptline,x);
+			if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Created script instruction: [%d] « %s »\n",Jscriptline,x);
 			}
 		}
 	else return(i); // 2026-12-04 Index of the identical instruction found: it returned the index of the last instruction created - fixed by Claude
@@ -1338,7 +1338,7 @@ BADKTEMPO:
 		}
 	switch(jinstr) {
 		case 4:
-	//		BPPrintMessage(0,odInfo,"scriptline = “%s”\n",line);
+	//		BPPrintMessage(0,odInfo,"scriptline = « %s »\n",line);
 			quick = TRUE;
 			*p_n = CreateEventScript(line,quick);
 			if(*p_n < 0) return(*p_n);

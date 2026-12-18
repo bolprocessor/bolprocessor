@@ -85,7 +85,7 @@ int Compute(tokenbyte ***pp_a,int fromigram,int toigram,long *p_length,int *p_re
 	if(TraceProduce && !TraceDetail && Improvize) {
 		string = NULL;
 		if(GetTextHandle(&string, wStartString) == OK && string != NULL) {
-			Print(wTrace, "\nStarting with “%s”\n\n", *string);
+			Print(wTrace, "\nStarting with « %s »\n\n", *string);
 			}
 		}
 

@@ -1352,7 +1352,7 @@ int CreateBol(int reload,int checknotes,char **p_x, int justcount, int mark, int
 	// char **p_t[MAXBOL];
 
 	if(trace_compile_alphabet)
-		BPPrintMessage(0,odInfo, "CreateBol() Jbol = %d, *px = “%s”\n",Jbol,*p_x);
+		BPPrintMessage(0,odInfo, "CreateBol() Jbol = %d, *px = « %s »\n",Jbol,*p_x);
 	if(type == BOL) {
 		jmax = Jbol; p_t = p_Bol;
 		}

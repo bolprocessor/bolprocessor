@@ -564,9 +564,9 @@ TRY:
 					}
 				if(what != NULL) {
 					NameOfInstance(k,name,sizeof(name));
-					BPPrintMessage(0,odInfo,"• Releasing %s before “%s” in sequence #%d\n",what,name,nseq+1);
+					BPPrintMessage(0,odInfo,"• Releasing %s before « %s » in sequence #%d\n",what,name,nseq+1);
 					if(TraceTimeSet) {
-						my_sprintf(Message,"• Releasing %s before “%s” in sequence #%d\n",what,name,nseq+1);
+						my_sprintf(Message,"• Releasing %s before « %s » in sequence #%d\n",what,name,nseq+1);
 						Print(wTrace,Message);
 						}
 					goto TRY;

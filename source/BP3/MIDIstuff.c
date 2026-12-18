@@ -126,7 +126,7 @@ int read_midisetup() {
 					long_value = 0L;
 					for(i = 0; i < 18; i++) {
 						if(itemNumber[i] != '0' && itemNumber[i] != '1') {
-							BPPrintMessage(0,odError,"Non-binary digit found at location %d in filter: “%s”\nLine: %s\n",i,itemNumber,line);
+							BPPrintMessage(0,odError,"Non-binary digit found at location %d in filter: « %s »\nLine: %s\n",i,itemNumber,line);
 							return FALSE;
 							}
 						long_value = (long_value * 2L) + (itemNumber[i] - '0');
@@ -140,7 +140,7 @@ int read_midisetup() {
 					long_value = 0L;
 					for(i = 0; i < 18; i++) {
 						if(itemNumber[i] != '0' && itemNumber[i] != '1') {
-							BPPrintMessage(0,odError,"Non-binary digit found at location %d in filter: “%s”\nLine: %s\n",i,itemNumber,line);
+							BPPrintMessage(0,odError,"Non-binary digit found at location %d in filter: « %s »\nLine: %s\n",i,itemNumber,line);
 							return FALSE;
 							}
 						long_value = (long_value * 2L) + (itemNumber[i] - '0');
@@ -175,12 +175,12 @@ int read_midisetup() {
 		for(index = 0; index < MaxOutputPorts; index++) {
 			if(strcmp(OutputMIDIportComment[index],"void") == 0) strcpy(line,"");
 			else strcpy(line,OutputMIDIportComment[index]);
-			BPPrintMessage(0,odInfo,"MIDI output = %s: “%s” - %s\n",MIDIPortNumber(FALSE,index),MIDIoutputname[index],line);
+			BPPrintMessage(0,odInfo,"MIDI output = %s: « %s » - %s\n",MIDIPortNumber(FALSE,index),MIDIoutputname[index],line);
 			}
 		for(index = 0; index < MaxInputPorts; index++) {
 			if(strcmp(InputMIDIportComment[index],"void") == 0) strcpy(line,"");
 			else strcpy(line,InputMIDIportComment[index]);
-			BPPrintMessage(0,odInfo,"MIDI input = %s: “%s” - %s\n",MIDIPortNumber(TRUE,index),MIDIinputname[index],line);
+			BPPrintMessage(0,odInfo,"MIDI input = %s: « %s » - %s\n",MIDIPortNumber(TRUE,index),MIDIinputname[index],line);
 			}
 		// BPPrintMessage(0,odInfo,"\n");
 		}

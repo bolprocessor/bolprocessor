@@ -156,32 +156,32 @@ int PadGroupLine(char*** p_keyon,const char* line,int verbose) {
 		if(*p != 'K' && *p != 'k') break;
 		if((q = PadInt(p + 1,&k)) == NULL) break;
 		if(k < 1 || k >= MAXPARAMCTRL) {
-			if(verbose) InteractionProblem("“%s” ignored: K%d is not a parameter (K1 to K%d)",line,k,MAXPARAMCTRL - 1);
+			if(verbose) InteractionProblem("« %s » ignored: K%d is not a parameter (K1 to K%d)",line,k,MAXPARAMCTRL - 1);
 			return(ABORT);
 			}
 		if(n >= MAXGROUPPADS) {
-			if(verbose) InteractionProblem("“%s” ignored: more than %d parameters",line,MAXGROUPPADS);
+			if(verbose) InteractionProblem("« %s » ignored: more than %d parameters",line,MAXGROUPPADS);
 			return(ABORT);
 			}
 		for(i = 0; i < n; i++) if(param[i] == k) {
-			if(verbose) InteractionProblem("“%s” ignored: K%d is given twice",line,k);
+			if(verbose) InteractionProblem("« %s » ignored: K%d is given twice",line,k);
 			return(ABORT);
 			}
 		param[n++] = k;
 		p = q;
 		}
 	if(n < 2) {
-		if(verbose) InteractionProblem("“%s” ignored: a group needs at least two parameters, e.g. “IN Choose K11 K12 = pads 0 to 1 channel 1”",line);
+		if(verbose) InteractionProblem("« %s » ignored: a group needs at least two parameters, e.g. “IN Choose K11 K12 = pads 0 to 1 channel 1”",line);
 		return(ABORT);
 		}
 	p = PadSkipSpaces(p);
 	if(*p != '=') {
-		if(verbose) InteractionProblem("“%s” ignored: “=” is missing after the parameters",line);
+		if(verbose) InteractionProblem("« %s » ignored: “=” is missing after the parameters",line);
 		return(ABORT);
 		}
 	p++;
 	if((q = PadWord(p,"pads")) == NULL && (q = PadWord(p,"pad")) == NULL && (q = PadWord(p,"keys")) == NULL) {
-		if(verbose) InteractionProblem("“%s” ignored: “pads” is missing after “=”",line);
+		if(verbose) InteractionProblem("« %s » ignored: “pads” is missing after “=”",line);
 		return(ABORT);
 		}
 	p = q;
@@ -191,51 +191,51 @@ int PadGroupLine(char*** p_keyon,const char* line,int verbose) {
 		to = from;
 		if((q = PadWord(p,"to")) != NULL) {
 			if((q = PadInt(q,&to)) == NULL || to < from) {
-				if(verbose) InteractionProblem("“%s” ignored: incorrect range of pads after %d",line,from);
+				if(verbose) InteractionProblem("« %s » ignored: incorrect range of pads after %d",line,from);
 				return(ABORT);
 				}
 			p = q;
 			}
 		for(k = from; k <= to; k++) {
 			if(k > 127) {
-				if(verbose) InteractionProblem("“%s” ignored: pad %d is not a MIDI key (0 to 127)",line,k);
+				if(verbose) InteractionProblem("« %s » ignored: pad %d is not a MIDI key (0 to 127)",line,k);
 				return(ABORT);
 				}
 			if(np >= MAXGROUPPADS) {
-				if(verbose) InteractionProblem("“%s” ignored: more than %d pads",line,MAXGROUPPADS);
+				if(verbose) InteractionProblem("« %s » ignored: more than %d pads",line,MAXGROUPPADS);
 				return(ABORT);
 				}
 			for(i = 0; i < np; i++) if(key[i] == k) {
-				if(verbose) InteractionProblem("“%s” ignored: pad %d is given twice",line,k);
+				if(verbose) InteractionProblem("« %s » ignored: pad %d is given twice",line,k);
 				return(ABORT);
 				}
 			key[np++] = k;
 			}
 		}
 	if(np != n) {
-		if(verbose) InteractionProblem("“%s” ignored: %d parameters but %d pads",line,n,np);
+		if(verbose) InteractionProblem("« %s » ignored: %d parameters but %d pads",line,n,np);
 		return(ABORT);
 		}
 	if((q = PadWord(p,"channel")) == NULL || (q = PadInt(q,&chan)) == NULL || chan < 1 || chan > MAXCHAN) {
-		if(verbose) InteractionProblem("“%s” ignored: “channel 1..16” is missing or incorrect after the pads",line);
+		if(verbose) InteractionProblem("« %s » ignored: “channel 1..16” is missing or incorrect after the pads",line);
 		return(ABORT);
 		}
 	p = q;
 	colour = PADCOLOURDEFAULT;
 	if((q = PadWord(p,"colour")) != NULL || (q = PadWord(p,"color")) != NULL) {
 		if((q = PadInt(q,&colour)) == NULL || colour > 127) {
-			if(verbose) InteractionProblem("“%s” ignored: the colour is a number from 0 to 127",line);
+			if(verbose) InteractionProblem("« %s » ignored: the colour is a number from 0 to 127",line);
 			return(ABORT);
 			}
 		p = q;
 		}
 	p = PadSkipSpaces(p);
 	if(*p != '\0') {
-		if(verbose) InteractionProblem("“%s” ignored: “%s” is not understood",line,p);
+		if(verbose) InteractionProblem("« %s » ignored: « %s » is not understood",line,p);
 		return(ABORT);
 		}
 	if(NumberPadGroups >= MAXPADGROUPS) {
-		if(verbose) InteractionProblem("“%s” ignored: more than %d groups of pads",line,MAXPADGROUPS);
+		if(verbose) InteractionProblem("« %s » ignored: more than %d groups of pads",line,MAXPADGROUPS);
 		return(ABORT);
 		}
 	// Keys already used by other lines, or by other groups
@@ -243,15 +243,15 @@ int PadGroupLine(char*** p_keyon,const char* line,int verbose) {
 		if(p_keyon != NULL && p_keyon[chan] != NULL && (*p_keyon[chan])[key[i]]) {
 			const char* owner = InteractionKeyOwner(key[i],chan);
 			if(verbose) {
-				if(owner != NULL) InteractionProblem("“%s” ignored, because pad %d channel %d is already used by “%s”",line,key[i],chan,owner);
-				else InteractionProblem("“%s” ignored, because pad %d channel %d is already used by another instruction",line,key[i],chan);
+				if(owner != NULL) InteractionProblem("« %s » ignored, because pad %d channel %d is already used by « %s »",line,key[i],chan,owner);
+				else InteractionProblem("« %s » ignored, because pad %d channel %d is already used by another instruction",line,key[i],chan);
 				}
 			return(ABORT);
 			}
 		}
 	for(j = 0; j < NumberPadGroups; j++) for(i = 0; i < n; i++) for(k = 0; k < Group[j].n; k++) {
 		if(Group[j].param[k] == param[i]) {
-			if(verbose) InteractionProblem("“%s” ignored: K%d is already in another group",line,param[i]);
+			if(verbose) InteractionProblem("« %s » ignored: K%d is already in another group",line,param[i]);
 			return(ABORT);
 			}
 		}
@@ -309,7 +309,7 @@ static void PadLightsResolve(void) {
 				ControllerOutput[i] = TRUE;
 				if(NumberPadGroups > 0) PadLightOutput[i] = TRUE;
 				NumberLightOutputs++;
-				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 %s sent to MIDI output “%s”\n",(NumberPadGroups > 0) ? "Lights of the pads and requests to the controller" : "Requests to the controller",MIDIoutputname[i]);
+				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 %s sent to MIDI output « %s »\n",(NumberPadGroups > 0) ? "Lights of the pads and requests to the controller" : "Requests to the controller",MIDIoutputname[i]);
 				break;
 				}
 			}
