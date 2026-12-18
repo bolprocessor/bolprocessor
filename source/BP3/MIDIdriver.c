@@ -1327,7 +1327,7 @@ int ListenToEvents() {
 	return r;
 	}
 
-// 2026-12-17 A SysEx message sent to the controller outputs (PadLightOutput[], see PadGroups.c), e.g. the request of the positions of the faders
+// 2026-12-17 A SysEx message sent to the controller outputs (ControllerOutput[], see PadGroups.c), e.g. the request of the positions of the faders
 void SendSysExToControllers(unsigned char* data,int length) {
 	int index;
 	if(data == NULL || length < 2) return;
@@ -1338,7 +1338,7 @@ void SendSysExToControllers(unsigned char* data,int length) {
 		packet = MIDIPacketListAdd(packetList,sizeof(buffer),packet,0,(ByteCount) length,(const Byte*) data);
 		if(packet == NULL) return;
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
-			if(!PadLightOutput[index]) continue;
+			if(!ControllerOutput[index]) continue;
 			MIDISend(MIDIoutPort,MIDIoutputdestination[index],packetList);
 			}
     #endif
@@ -1347,7 +1347,7 @@ void SendSysExToControllers(unsigned char* data,int length) {
 			MIDIHDR midiHdr;
 			HMIDIOUT h;
 			int t;
-			if(!PadLightOutput[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
+			if(!ControllerOutput[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
 			memset(&midiHdr,0,sizeof(MIDIHDR));
 			midiHdr.lpData = (LPSTR) data;
 			midiHdr.dwBufferLength = midiHdr.dwBytesRecorded = length;
@@ -1360,7 +1360,7 @@ void SendSysExToControllers(unsigned char* data,int length) {
 		if(Seq_handle == NULL) return;
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
 			snd_seq_event_t ev;
-			if(!PadLightOutput[index] || Out_port[index] < 0) continue;
+			if(!ControllerOutput[index] || Out_port[index] < 0) continue;
 			snd_seq_ev_clear(&ev);
 			snd_seq_ev_set_subs(&ev);
 			snd_seq_ev_set_direct(&ev);

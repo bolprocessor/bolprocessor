@@ -52,13 +52,5 @@ Real-time MIDI
 - Implement a connection with FluidSynth (https://www.fluidsynth.org/)
 
 
-Standalone application
-----------------------
-
-- https://github.com/cztomczak/phpdesktop
-- Checked with MacOS and Windows. A few issues remain to be resolved:
-https://github.com/cztomczak/phpdesktop/issues
-
-
 
 ========

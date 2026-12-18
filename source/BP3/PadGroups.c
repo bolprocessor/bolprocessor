@@ -81,6 +81,7 @@ static PadGroup Group[MAXPADGROUPS], OldGroup[MAXPADGROUPS];
 static int NumberPadGroups = 0, NumberOldGroups = 0;
 static int LightsResolved = FALSE, NumberLightOutputs = 0, SaidNoLightOutput = FALSE, LightsSent = FALSE;
 char PadLightOutput[MAXPORTS];	// TRUE for the outputs receiving the lights, read by sendMIDIEvent()
+char ControllerOutput[MAXPORTS];	// TRUE for the outputs named as a MIDI input (a controller), receiving SysEx requests
 
 static int PadParamValue(int k) {
 	if(ParamValue[k] != INT_MAX) return(ParamValue[k]);
@@ -296,16 +297,19 @@ static void PadLightsResolve(void) {
 	if(LightsResolved) return;
 	LightsResolved = TRUE;
 	NumberLightOutputs = 0;
-	for(i = 0; i < MAXPORTS; i++) PadLightOutput[i] = FALSE;
+	for(i = 0; i < MAXPORTS; i++) PadLightOutput[i] = ControllerOutput[i] = FALSE;
 	if(!rtMIDI) return;
 	for(i = 0; i < MaxOutputPorts && i < MAXPORTS; i++) {
 		if(MIDIoutputname[i][0] == '\0') continue;
 		for(j = 0; j < MaxInputPorts && j < MAXPORTS; j++) {
 			if(MIDIinputname[j][0] == '\0') continue;
 			if(SameName(MIDIoutputname[i],MIDIinputname[j])) {
-				PadLightOutput[i] = TRUE;
+				// 2026-12-18 An output becomes "lights only" (no music) only if the interaction file has groups of pads:
+				// otherwise a device used as input and output (e.g. a piano) lost the music as soon as a controller was assigned
+				ControllerOutput[i] = TRUE;
+				if(NumberPadGroups > 0) PadLightOutput[i] = TRUE;
 				NumberLightOutputs++;
-				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 Lights of the pads and requests to the controller sent to MIDI output “%s”\n",MIDIoutputname[i]);
+				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 %s sent to MIDI output “%s”\n",(NumberPadGroups > 0) ? "Lights of the pads and requests to the controller" : "Requests to the controller",MIDIoutputname[i]);
 				break;
 				}
 			}

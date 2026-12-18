@@ -98,6 +98,9 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     with the same name: volume, pan, reverb and K values start where its faders are,
     instead of waiting for them to move. Other controllers ignore the request.
     Without an answer, a message says that the positions were not received.
+• Faders, knobs and groups of pads work with any MIDI controller; only the reading
+    of the faders and the lights of the pads are specific to the APC mini mk2.
+    Read https://bolprocessor.org/interactions-in-midi-and-csound/#which-controllers
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful
