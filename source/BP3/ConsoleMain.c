@@ -377,6 +377,7 @@ CLEANUP:
 				}
 			WaitABit(100); // 100 milliseconds
 			}
+		PadGroupsEnd(); // 2026-12-17 Lights of the pads turned off
 		closeMIDISystem();
 		WaitABit(100); // 100 milliseconds
 		}
@@ -581,6 +582,7 @@ int stop(int now,char* where) {
 	FILE * ptr;
 	int r;
 	if(Panic || EmergencyExit) return ABORT;
+	PadGroupsPoll(); // 2026-12-17 Lights of the pads pressed (PadGroups.c)
 	if((r = OnKeyExecute()) != OK) return r; // 2026-12-04 Instructions of "IN On NOTE channel C do INSTRUCTION" for the keys received (Interaction.c)
 	if(MIDIQuitRequested) {
 		// 2026-12-04 Key of "IN Quit" in the interaction file ("-in"), received by HandleInputEvent(): same as the STOP button - fixed by Claude
@@ -2331,10 +2333,18 @@ static char ReceivedText[200] = {0};
 static volatile unsigned long ReceivedSeq = 0L; // Odd while ReceivedText is being changed
 static char ReceivedQueue[RECEIVEDQUEUE][200];
 static volatile int ReceivedIn = 0, ReceivedOut = 0;
+static volatile int ReceivedQuiet = FALSE;
+
+void InteractionReceivedQuiet(int on) {
+	// 2026-12-17 Values of controllers not shown while the positions of the faders are read (one message for all, ControllerSysExReceived())
+	ReceivedQuiet = on;
+	return;
+	}
 
 void InteractionReceived(const char* text,int frequent) {
 	int next;
 	if(frequent) {
+		if(ReceivedQuiet) return;
 		ReceivedSeq++;
 		strncpy(ReceivedText,text,sizeof(ReceivedText) - 1);
 		ReceivedText[sizeof(ReceivedText) - 1] = '\0';

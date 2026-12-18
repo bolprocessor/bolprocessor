@@ -135,6 +135,12 @@ void InteractionKeyTaken(int key,int chan) {
 	KeyOwner[chan][key] = copy;
 	}
 
+const char* InteractionKeyOwner(int key,int chan) {
+	// 2026-12-17 Line that took the key, for the groups of pads (PadGroups.c)
+	if(key < 0 || key > MAXKEY || chan < 0 || chan > MAXCHAN) return(NULL);
+	return(KeyOwner[chan][key]);
+	}
+
 int InteractionKeyConflict(int key,int chan) {
 	// TRUE if the conflict is reported by ApplyInteraction(), which names the line that took the key
 	if(!ApplyingInteraction) return(FALSE);
@@ -162,6 +168,7 @@ int ResetInteraction(void) {
 		}
 	SaidNoStartKey = FALSE;
 	NumberOnKey = 0;
+	PadGroupsReset(); // 2026-12-17 "IN Choose K11 K12 ... = pads 0 to 7 channel 1" (PadGroups.c)
 	InstrumentControlReset(); // 2026-12-12 "IN Volume instrument N = controller #C channel M", "IN Pan instrument N..." and "IN Reverb instrument N..."
 	MIDIQuitRequested = PlayAgainRequested = FALSE;
 	return(OK);
@@ -250,8 +257,11 @@ int ApplyInteraction(void) {
 		ConflictKey = ConflictChan = -1;
 		InteractionCurrentLine = *p_line;
 		InteractionReported = FALSE;
+		// 2026-12-17 "IN Choose K11 K12 ... = pads 0 to 7 channel 1 colour 21": group of pads choosing one parameter (PadGroups.c)
+		r = PadGroupLine(p_keyon,*p_line,verbose);
+		if(r == MISSED)
 		// 2026-12-17 "Volume V1 = D1 dB, V2 = D2 dB controller #C channel M" (or "Reverb ..."): range of a controller of instruments, spaces ignored
-		r = InstrumentRangeLine(*p_line,verbose);
+			r = InstrumentRangeLine(*p_line,verbose);
 		if(r == ABORT) {
 			InteractionCurrentLine = NULL;
 			ignored++;
@@ -288,6 +298,9 @@ int ApplyInteraction(void) {
 		if(verbose && TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Interaction: %s\n",*p_line);
 		}
 	r = OK;
+	ControllerValuesApplied(); // 2026-12-17 K parameters get the last value of their controller, since the compilation resets them (PadGroups.c)
+	if(verbose) FadersRequest(); // 2026-12-17 Positions of the faders of the controller (APC mini mk2), before the lights of the pads (PadGroups.c)
+	PadGroupsApplied(); // 2026-12-17 Parameters and lights of the groups of pads
 	if(verbose) {
 		BPPrintMessage(0,odInfo,"👉 Interaction file “%s”: %d instruction(s) set",FileName[wInteraction],set);
 		if(ignored > 0) BPPrintMessage(0,odInfo,", %d ignored",ignored);

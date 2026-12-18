@@ -605,6 +605,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 		// The pianoroll is drawn in the same pass as the MIDI output, so ticks are also sent when 'showpianoroll' is TRUE
 		// In real-time Csound, SuperCollider and OSC, the ticks of the item are queued for the MIDI output at once
 		if(!cswrite || CsoundRT) TimeBaseStartItem(t0,t0 + tmax);
+		// 2026-12-17 Pads of the options played by this item lit at its start (PadGroups.c)
+		if(occurrence == 0) PadGroupsStartItem(t0);
 
 		ItemOutPutOn = TRUE;
 		doneobjects = 0; // Probably useless

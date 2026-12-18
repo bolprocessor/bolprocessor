@@ -75,7 +75,7 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     0-default.orc). Read https://bolprocessor.org/interactions-in-midi-and-csound/#volume-of-instruments
 • In the same way, a controller may move an instrument in the stereo field or set its reverb:
         IN Pan instrument 1 = controller #16 channel 1
-        IN Reverb instrument 1 = controller #20 channel 1
+        IN Reverb instrument 1 = controller #52 channel 1
     Pan: 64 leaves the position of the score unchanged, 0 is fully left, 127 fully right.
     Reverb: 64 leaves the send unchanged, 127 sends 4 times more to the reverb, 0 is dry.
 • The range of a volume controller may be set by the levels of two of its values, in
@@ -84,6 +84,19 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
         Volume 64 = 0 dB, 127 = 12 dB controller #48 channel 1
     The default range is "Volume 90 = 0 dB, 127 = 12 dB". The same line starting with
     "Reverb" sets the range of a reverb controller (default "Reverb 64 = 0 dB, 127 = 12 dB").
+• A group of pads (or keys) may choose one option among several:
+        IN Choose K11 K12 K13 = pads 0 to 2 channel 1 colour 21
+    The pad pressed sets its parameter to 127 and the others of the group to 0.
+    Used as weights of rules (<K11>, <K12>...), they choose the rule of the next items.
+    Pads are given by their key numbers (0 to 63 on the AKAI APC mini mk2).
+• If the controller is also a MIDI output with the same name, its pads are lit:
+    the option heard at full brightness, a pad just pressed blinking until its option
+    is heard, the others dimly. The colour (0 to 127) is from the palette of the APC mini mk2.
+    Example: "-gr.robot_horse_pads" (https://bolprocessor.org/robot-horse/#horse-pads).
+    Read https://bolprocessor.org/interactions-in-midi-and-csound/#groups-of-pads
+• The faders of the AKAI APC mini mk2 are read at the start if it is also a MIDI output
+    with the same name: volume, pan, reverb and K values start where its faders are,
+    instead of waiting for them to move. Other controllers ignore the request.
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful

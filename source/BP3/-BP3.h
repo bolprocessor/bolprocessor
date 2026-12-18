@@ -261,6 +261,7 @@ enum {
 #define MAXNOTBPCASES 10	// cases of non standard BP grammars
 #define MAXCOLOR 11		// predefined colors
 #define MAXTICKS 3		// ticks in time base
+#define PAD_LIGHT_INSTANCE -3	// 2026-12-17 'kcurrentinstance' of the lights of pads (PadGroups.c), sent only to the outputs of the lights, see sendMIDIEvent()
 #define TB_TICK_INSTANCE -2	// 2026-11-25 'kcurrentinstance' of the ticks of a time base sent to MIDI, see TimeBase.c and sendMIDIEvent()
 #define MAXBEATS 40		// beats in tick cycle
 #define MAXCHAN 16	// number of MIDI-BP3 channels

@@ -48,6 +48,28 @@ int trace_messages = 0;
     // Global variables for MIDI device handle
 	static HMIDIOUT hMIDIout[MAXPORTS];
 	static HMIDIIN hMIDIin[MAXPORTS];
+	// 2026-12-17 One buffer per input for SysEx messages (MIM_LONGDATA), e.g. the positions of the faders of the controller
+	static MIDIHDR SysExInHdr[MAXPORTS];
+	static char SysExInBuffer[MAXPORTS][256];
+	static int SysExInPrepared[MAXPORTS];
+	static void WinSysExBuffer(int device,int on) {
+		if(device < 0 || device >= MAXPORTS || hMIDIin[device] == NULL) return;
+		if(on) {
+			if(SysExInPrepared[device]) return;
+			memset(&SysExInHdr[device],0,sizeof(MIDIHDR));
+			SysExInHdr[device].lpData = SysExInBuffer[device];
+			SysExInHdr[device].dwBufferLength = sizeof(SysExInBuffer[device]);
+			if(midiInPrepareHeader(hMIDIin[device],&SysExInHdr[device],sizeof(MIDIHDR)) != MMSYSERR_NOERROR) return;
+			SysExInPrepared[device] = TRUE;
+			midiInAddBuffer(hMIDIin[device],&SysExInHdr[device],sizeof(MIDIHDR));
+			}
+		else {
+			if(!SysExInPrepared[device]) return;
+			midiInUnprepareHeader(hMIDIin[device],&SysExInHdr[device],sizeof(MIDIHDR));
+			SysExInPrepared[device] = FALSE;
+			}
+		return;
+		}
 	DWORD WINAPI MidiMessageThread(LPVOID);
 #endif
 
@@ -332,6 +354,7 @@ int initializeMIDISystem(void) {
 						BPPrintMessage(0,odError, "=> Error opening MIDI input on “%s”\n%s\n", MIDIinputname[index], errorText);
 						continue; // Skip to the next device
 						}
+					WinSysExBuffer(i,TRUE); // 2026-12-17 SysEx input
 					if(midiInStart(hMIDIin[i]) != MMSYSERR_NOERROR) {
 						BPPrintMessage(0,odError,"=> Error starting MIDI input on “%s”\n",MIDIinputname[index]);
 						continue; // Skip to next device
@@ -428,6 +451,7 @@ int initializeMIDISystem(void) {
 						busyinput[i] = 1;
 						continue; // Skip to the next device
 						}
+					WinSysExBuffer(i,TRUE); // 2026-12-17 SysEx input
 					if(midiInStart(hMIDIin[i]) != MMSYSERR_NOERROR) {
 						BPPrintMessage(0,odError,"=> Error starting MIDI input #%d\n",i);
 						busyinput[i] = 1;
@@ -585,11 +609,9 @@ int initializeMIDISystem(void) {
 						BPPrintMessage(0,odError,"This MIDI input %d is inactive\n",i);
 						continue;
 						}
-					busyforoutput = FALSE; // 2024-10-06
-					for(j = 0; j < MaxOutputPorts; j++) {
-						if(MIDIoutput[j] == i) busyforoutput =TRUE;
-						}
-					if(busyforoutput) continue;
+					// 2026-12-17 An input chosen by its name is no longer refused when an output has the same index, as on Windows (2026-05-24):
+					// sources and destinations are numbered separately, so a controller used as input and output (e.g. "Control" of the
+					// APC mini mk2, whose pads are lit by the output, see PadGroups.c) lost its input whenever both had the same index - fixed by Claude
 					if(strcmp(name,MIDIinputname[index]) == 0) {
 						BPPrintMessage(0,odInfo,"MIDI input = %d: “%s”",i,name);
 						BPPrintMessage(0,odInfo," 👉 the name of your choice\n");
@@ -874,6 +896,8 @@ void closeMIDISystem() {
 			port = MIDIinput[index];
 			if(hMIDIin[port] != NULL) {
 				midiInStop(hMIDIin[port]);
+				midiInReset(hMIDIin[port]); // 2026-12-17 Returns the SysEx buffer, which must be unprepared before closing
+				WinSysExBuffer(port,FALSE);
 				midiInClose(hMIDIin[port]);
 				hMIDIin[port] = NULL;
 				}
@@ -1047,6 +1071,13 @@ void closeMIDISystem() {
 				// MIDI Sysex or Long Message received, dwParam1 points to a MIDIHDR structure
 				midiHdr = (MIDIHDR *)dwParam1;
 				// Handle SysEx or long messages
+				// 2026-12-17 e.g. the positions of the faders of the controller (ControllerSysExReceived(), PadGroups.c). The buffer is given back to the input,
+				// except when it is returned by midiInReset() (closing): then nothing was recorded
+				if(midiHdr != NULL && midiHdr->dwBytesRecorded > 0) {
+					ControllerSysExReceived((const unsigned char*) midiHdr->lpData,(int) midiHdr->dwBytesRecorded,index);
+					midiHdr->dwBytesRecorded = 0;
+					midiInAddBuffer(hMidiIn,midiHdr,sizeof(MIDIHDR));
+					}
 				break;
 			}
 		return;
@@ -1075,7 +1106,11 @@ void closeMIDISystem() {
 			return;  // Early exit if packet is NULL
 			}
 		for(unsigned int i = 0; i < packetList->numPackets; i++) {
-			if(AcceptEvent(ByteToInt(packet->data[0]),index)) {
+			if(packet->length > 0 && packet->data[0] == 0xF0) {
+				// 2026-12-17 SysEx, e.g. the positions of the faders of the controller (ControllerSysExReceived(), PadGroups.c)
+				ControllerSysExReceived((const unsigned char*) packet->data,(int) packet->length,index);
+				}
+			else if(AcceptEvent(ByteToInt(packet->data[0]),index)) {
 				HandleInputEvent(packet,&e,index);
 				if(PassInEvent(ByteToInt(packet->data[0]),index)) {
 					status = e.status & 0xF0;
@@ -1213,6 +1248,10 @@ void closeMIDISystem() {
 				packet.data[0] = e.status;
 				if(TraceMIDIinteraction && AcceptEvent(e.status, index)) BPPrintMessage(0,odInfo,"👉 Received STOP\n");
 				break;
+			case SND_SEQ_EVENT_SYSEX:
+				// 2026-12-17 e.g. the positions of the faders of the controller (ControllerSysExReceived(), PadGroups.c)
+				ControllerSysExReceived((const unsigned char*) ev->data.ext.ptr,(int) ev->data.ext.len,index);
+				goto SORTIE;
 			case SND_SEQ_EVENT_SENSING:
 				e.status = 0xFE;  // Active Sensing
 				packet.length = 1;
@@ -1286,6 +1325,52 @@ int ListenToEvents() {
 	return r;
 	}
 
+// 2026-12-17 A SysEx message sent to the controller outputs (PadLightOutput[], see PadGroups.c), e.g. the request of the positions of the faders
+void SendSysExToControllers(unsigned char* data,int length) {
+	int index;
+	if(data == NULL || length < 2) return;
+    #if defined(__APPLE__)
+		Byte buffer[512];
+		MIDIPacketList* packetList = (MIDIPacketList*) buffer;
+		MIDIPacket* packet = MIDIPacketListInit(packetList);
+		packet = MIDIPacketListAdd(packetList,sizeof(buffer),packet,0,(ByteCount) length,(const Byte*) data);
+		if(packet == NULL) return;
+		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
+			if(!PadLightOutput[index]) continue;
+			MIDISend(MIDIoutPort,MIDIoutputdestination[index],packetList);
+			}
+    #endif
+    #if defined(_WIN64)
+		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
+			MIDIHDR midiHdr;
+			HMIDIOUT h;
+			int t;
+			if(!PadLightOutput[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
+			memset(&midiHdr,0,sizeof(MIDIHDR));
+			midiHdr.lpData = (LPSTR) data;
+			midiHdr.dwBufferLength = midiHdr.dwBytesRecorded = length;
+			if(midiOutPrepareHeader(h,&midiHdr,sizeof(MIDIHDR)) != MMSYSERR_NOERROR) continue;
+			midiOutLongMsg(h,&midiHdr,sizeof(MIDIHDR));
+			for(t = 0; t < 100 && midiOutUnprepareHeader(h,&midiHdr,sizeof(MIDIHDR)) == MIDIERR_STILLPLAYING; t++) Sleep(1);
+			}
+    #endif
+    #if defined(__linux__)
+		if(Seq_handle == NULL) return;
+		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
+			snd_seq_event_t ev;
+			if(!PadLightOutput[index] || Out_port[index] < 0) continue;
+			snd_seq_ev_clear(&ev);
+			snd_seq_ev_set_subs(&ev);
+			snd_seq_ev_set_direct(&ev);
+			snd_seq_ev_set_sysex(&ev,length,data);
+			snd_seq_ev_set_source(&ev,Out_port[index]);
+			snd_seq_event_output(Seq_handle,&ev);
+			}
+		snd_seq_drain_output(Seq_handle);
+    #endif
+	return;
+	}
+
 // SEND MIDI EVENTS
 
 void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,unsigned char* midiData,int dataSize,long time) {
@@ -1296,6 +1381,8 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 	UInt64 time_now;
 	int correction = 0;
 	int tickfallback = FALSE;
+	// 2026-12-17 Lights of the pads of a group (PadGroups.c): only to the outputs of the lights (PadLightOutput[]), which receive nothing else
+	int lightonly = (kcurrentinstance == PAD_LIGHT_INSTANCE);
 	status = midiData[0];
 	unsigned int pitchBendValue;
 	unsigned char pitchBendLSB, pitchBendMSB;
@@ -1322,7 +1409,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 				if(MIDIchannelFilter[index][channel] != '0') tickfallback = FALSE;
 			}
 		// 2026-12-04 "IN Mute ON": notes are not sent until "IN Mute OFF" (NoteOffs are, so that no note is left on) - fixed by Claude
-		if(Mute && direction == OUTmidi && status == NoteOn && value > 0) return;
+		if(Mute && !lightonly && direction == OUTmidi && status == NoteOn && value > 0) return;
 	//    BPPrintMessage(1,odInfo,"@ key %d, part %d, value = %d\n",key,part,value);
 		PrintThisNote(i_scale,key,0,-1,this_key);
 		//  BPPrintMessage(0,odInfo,"§§ sendMIDIEvent %d %d %d, channel %d, i_scale = %d\n",midiData[0],midiData[1],midiData[2],(channel + 1),i_scale);
@@ -1398,6 +1485,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			}
 		}
 	if(NumEventsWritten < LONG_MAX) NumEventsWritten++;
+	if(lightonly) goto SEND;
 	if(MIDIcapture) { // 2026-05-20
 		status = midiData[0] & 0xF0;
 		channel = midiData[0] & 0x0F;
@@ -1489,6 +1577,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 		TimeStopped += (getClockTime() - time_now);
 		}
 
+	SEND: ;
     #if defined(__APPLE__)
 		// MacOS MIDI event sending
 		MIDIPacketList packetList;
@@ -1503,6 +1592,11 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 		targetPort = MIDIoutPort;
 		if(packet) {
 			for(index = 0; index < MaxOutputPorts; index++) {
+				if(index < MAXPORTS && PadLightOutput[index] != lightonly) continue;
+				if(lightonly) {
+					MIDISend(targetPort, MIDIoutputdestination[index], &packetList);
+					continue;
+					}
 				// Here use filters to decide which port(s) this event should be sent to.
 				// note 12 (microtonality)
 				if(!tickfallback && !MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
@@ -1532,6 +1626,11 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			}
 		for (index = 0; index < MaxOutputPorts; index++) {
 			if(hMIDIout[MIDIoutput[index]] == NULL) continue;
+			if(index < MAXPORTS && PadLightOutput[index] != lightonly) continue;
+			if(lightonly) {
+				midiOutShortMsg(hMIDIout[MIDIoutput[index]], message);
+				continue;
+				}
  // BPPrintMessage(0,odInfo,"1) MIDI event time = %ld ms, %ld %ld %ld channel = %d\n",(long)time/1000L,(long)midiData[0],(long)midiData[1],(long)midiData[2],channel);
 			// note 12 (microtonality)
 			if(!MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
@@ -1619,12 +1718,15 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 		for (int index = 0; index < MaxOutputPorts; index++) {
 			// Retrieve the port number for the given client
 			int client = MIDIoutput[index];
-			// note 12 (microtonality)
-			if(!tickfallback && !MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
-			if(tickfallback && index > 0) continue; // Ticks blocked by all channel filters: first output only
-			if(part > 0 && MIDIpartFilter[index][part - 1] == '0') continue;
-			if(!MIDImicrotonality && !PassOutEvent(status,index)) continue;
-			if(direction == INmidi && !PassInEvent(status,index)) continue;
+			if(index < MAXPORTS && PadLightOutput[index] != lightonly) continue;
+			if(!lightonly) {
+				// note 12 (microtonality)
+				if(!tickfallback && !MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
+				if(tickfallback && index > 0) continue; // Ticks blocked by all channel filters: first output only
+				if(part > 0 && MIDIpartFilter[index][part - 1] == '0') continue;
+				if(!MIDImicrotonality && !PassOutEvent(status,index)) continue;
+				if(direction == INmidi && !PassInEvent(status,index)) continue;
+				}
 			int port = MIDIoutputport[index];
 			if(Out_port[index] < 0) continue;
 			if(TraceMIDIinteraction || trace_all_interactions) {

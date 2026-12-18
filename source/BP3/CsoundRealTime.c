@@ -1322,6 +1322,27 @@ void CsRTMidiTick(int key,int chan,int velocity,double date) {
 	}
 
 
+void CsRTMidiLight(int key,int chan,int velocity,double date) {
+	// 2026-12-17 Light of a pad of a group (PadGroups.c) at 'date' (seconds): sent to the outputs of the lights only (sendMIDIEvent())
+	CsRTMidiEvent e;
+	if(!CsRTMidiTicksOn()) return;
+	if(key < 0 || key > 127 || chan < 0 || chan > 15) return;
+	e.time = date;
+	e.key = key;
+	e.chan = chan;
+	e.instance = PAD_LIGHT_INSTANCE;
+	e.velocity = velocity;
+	CsRTMidiPush(&e);
+	return;
+	}
+
+
+int CsRTDumping(void) {
+	// 2026-12-17 TRUE with option --rt-dump
+	return(CsRTDump != NULL);
+	}
+
+
 static void CsRTMidiPush(CsRTMidiEvent* p_e) {
 	// Insert the event in CsRTMidiQueue, sorted by date (after those of the same date)
 	long i;
@@ -1353,7 +1374,9 @@ static void CsRTDumpMidiUntil(double date) {
 	if(CsRTDump == NULL) return;
 	for(sent = 0L; sent < CsRTMidiSize; sent++) {
 		if(date >= 0. && CsRTMidiQueue[sent].time > date + 0.0005) break;
-		fprintf(CsRTDump,"%.4f MIDI NoteOn %d %d %d\n",CsRTMidiQueue[sent].time,CsRTMidiQueue[sent].chan + 1,CsRTMidiQueue[sent].key,CsRTMidiQueue[sent].velocity);
+		if(CsRTMidiQueue[sent].instance == PAD_LIGHT_INSTANCE) // 2026-12-17 Light of a pad (PadGroups.c)
+			fprintf(CsRTDump,"%.4f MIDI Light %d %d %d\n",CsRTMidiQueue[sent].time,CsRTMidiQueue[sent].chan + 1,CsRTMidiQueue[sent].key,CsRTMidiQueue[sent].velocity);
+		else fprintf(CsRTDump,"%.4f MIDI NoteOn %d %d %d\n",CsRTMidiQueue[sent].time,CsRTMidiQueue[sent].chan + 1,CsRTMidiQueue[sent].key,CsRTMidiQueue[sent].velocity);
 		}
 	if(sent > 0L) {
 		memmove(&CsRTMidiQueue[0],&CsRTMidiQueue[sent],(size_t)(CsRTMidiSize - sent) * sizeof(CsRTMidiEvent));
@@ -1573,6 +1596,12 @@ static double GainOfValue(int kind,int instrument,int value) {
 			x = (double) value / 64.;
 			return x * x;
 		}
+	}
+
+
+int CsRTGainsAssigned(void) {
+	// 2026-12-17 TRUE if an interaction file assigns a controller to the volume, pan or reverb of an instrument
+	return GainAny;
 	}
 
 

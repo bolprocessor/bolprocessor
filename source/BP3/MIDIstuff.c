@@ -705,6 +705,8 @@ INTERPRET:
 		// 2026-12-04 A NoteOn of velocity 0 (release of a key) doesn't perform the tasks of an interaction file, otherwise a toggle was switched back at once.
 		// It still releases a wait (INscript) - fixed by Claude
 		pressed = (c2 > 0);
+		// 2026-12-17 Pad of a group "IN Choose ..." (PadGroups.c)
+		if(pressed && c == NoteOn && PadPressed(c1,channel)) return(OK);
 		if(pressed && EndRepeatChan > 0 && c1 == EndRepeatKey && c0 == (NoteOn+EndRepeatChan-1)) {
 			Nplay = 1; SynchroSignal = OFF;
 			ShowMessage(TRUE,wMessage,"Stop repeating!");
@@ -937,6 +939,7 @@ int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 	int speed_change,i,j,r,c11;
 	long count = 12L,oldn,dt;
 	r = MISSED;
+	ControllerValueReceived(c0,c1,c2); // 2026-12-17 Remembered for the K parameters after a compilation (PadGroups.c)
 	// 2026-12-12 "IN Volume instrument N = controller #C channel M", "IN Pan instrument N..." and "IN Reverb instrument N..." (real-time Csound, SuperCollider and OSC)
 	if(InstrumentControlInput(c0,c1,c2) == OK) return OK;
 //	if(TraceMIDIinteraction) BPPrintMessage(0,odError,"(controller %d) ParamControlChan = %d\n",c1,ParamControlChan);

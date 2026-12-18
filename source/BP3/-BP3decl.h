@@ -284,6 +284,7 @@ extern int MIDIinput[MAXPORTS], MIDIoutput[MAXPORTS];
 	extern int MIDIinputport[MAXPORTS],MIDIoutputport[MAXPORTS];
 #endif
 extern int MaxInputPorts, MaxOutputPorts;
+extern char PadLightOutput[MAXPORTS];
 // extern Str255 PascalLine;
 
 extern long Tcurr,LastTime,DataOrigin,PianorollShift;

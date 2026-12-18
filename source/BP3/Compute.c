@@ -73,6 +73,7 @@ int Compute(tokenbyte ***pp_a,int fromigram,int toigram,long *p_length,int *p_re
 	r = OK;
 	NeedZouleb = 0;
 	Ctrlinit(); // Added 2024-07-06
+	PadGroupsDerive(); // 2026-12-17 Choices of the groups of pads used by this item (PadGroups.c)
 
 	if(TraceNoteOn) {
 		BPPrintMessage(1,odInfo,"\n");

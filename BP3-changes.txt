@@ -6,16 +6,24 @@ https://github.com/bolprocessor/bolprocessor/blob/graphics-for-BP3/BP3-changes.t
 Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
-2026-12-05 -> 2026-12-17 (version 3.8.1)
+2026-12-05 -> 2026-12-18 (version 3.8.1)
+
 Interactive processes (from BP2) have been implemented again, also in real-time Csound and SuperCollider:
 https://bolprocessor.org/interactions-in-midi-and-csound/
 https://bolprocessor.org/interactive-improvisation/
+
+The Bol Processor is now fully communicating with the faders and pads of controllers such as the AKAI APC mini desgined for Ableton Live. Read:
+https://bolprocessor.org/robot-horse/
+
 On MacOS, if MAMP is used, it can also be started with the Start button of the MAMP application, read:
 https://bolprocessor.org/install-mamp-or-xampp-on-macos/
+
 The INIT: section of grammars has been implemented again, read:
 https://bolprocessor.org/bol-processor-syntax/#init-section
+
 A few bugs in the tonal analysis algorithm have been fixed, and it has been documented:
 https://bolprocessor.org/tech-analysis-of-tonality/
+
 The agent revised the integer ratio arithmetic and compression of the phase diagram.
 
 An installation of the Bol Processor running without MAMP or XAMPP on Windows has been developed:
