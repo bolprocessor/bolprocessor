@@ -787,6 +787,7 @@ int CompileGlossary(void);
 int UpdateGlossary(void);
 int ReleaseGlossarySpace(void);
 int ApplyGlossary(tokenbyte***);
+int GlossaryNumbersInLine(char***);
 int StartsWithNoCase(const char*,const char*);
 // int RunScript(int,int);
 // int InitWriteScript(void);

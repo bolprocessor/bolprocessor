@@ -92,6 +92,10 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
 • If the controller is also a MIDI output with the same name, its pads are lit:
     the option heard at full brightness, a pad just pressed blinking until its option
     is heard, the others dimly. The colour (0 to 127) is from the palette of the APC mini mk2.
+• Names instead of numbers: the glossary "-gl.AKAI_APCmini", named on top of the grammar
+    or data, lets the interaction file write "colour Green" instead of "colour 21", or
+    "controller #Fader1" instead of "controller #48". In an interaction file, each word that
+    the glossary defines as a single number is replaced by that number.
     Example: "-gr.robot_horse_pads" (https://bolprocessor.org/robot-horse/#horse-pads).
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#groups-of-pads
 • The faders of the AKAI APC mini mk2 are read at the start if it is also a MIDI output
@@ -463,6 +467,9 @@ A "subgrammar" in which the candidate rule is selected for the (1) leftmost and 
     optionally preceded by a label "[n]". A definition may use other variables of the glossary,
     but not itself. A line "Note convention = ..." applies to the definitions that follow it.
 • The item produced by a grammar keeps the variables: they are only replaced when it is played.
+• A variable defined as a single number ("Green --> 21") may also be written in the interaction
+    file ("-in") of the grammar or data, where it is replaced by its number. For instance,
+    -gl.AKAI_APCmini names the colours of the pads and the faders of the Akai APC mini mk2.
 ### TEMPLATES: [Grammar section]
 A list of 'templates' used by a true BP grammar, at the bottom of the grammar.
 • It is created by "Produce templates" and used for analysing items.

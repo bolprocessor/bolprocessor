@@ -252,6 +252,7 @@ int ApplyInteraction(void) {
 		// Header of the file ("BP2 script") and names of other files
 		if(StartsWithNoCase(*p_line,"BP2 script") || StartsWithNoCase(*p_line,"BP3 script")) continue;
 		if((*p_line)[0] == '-' || (*p_line)[0] == '+') continue;
+		GlossaryNumbersInLine(&p_line); // 2026-12-18 Names of numbers defined by the glossary of the project, e.g. "colour Green" with -gl.AKAI_APCmini (Glossary.c)
 		InteractionIgnored = FALSE;
 		posdir = -1L; changed = keep = 0;
 		ConflictKey = ConflictChan = -1;

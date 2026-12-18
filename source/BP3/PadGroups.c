@@ -224,7 +224,7 @@ int PadGroupLine(char*** p_keyon,const char* line,int verbose) {
 	colour = PADCOLOURDEFAULT;
 	if((q = PadWord(p,"colour")) != NULL || (q = PadWord(p,"color")) != NULL) {
 		if((q = PadInt(q,&colour)) == NULL || colour > 127) {
-			if(verbose) InteractionProblem("« %s » ignored: the colour is a number from 0 to 127",line);
+			if(verbose) InteractionProblem("« %s » ignored: the colour is a number from 0 to 127, or a name defined by the glossary of the project (e.g. « Green » in -gl.AKAI_APCmini)",line);
 			return(ABORT);
 			}
 		p = q;

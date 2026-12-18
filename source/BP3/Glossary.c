@@ -423,3 +423,111 @@ int ApplyGlossary(tokenbyte ***pp_buff) {
 	BPPrintMessage(0,odError,"=> Glossary: definitions refer to one another endlessly. Some variables were not replaced\n");
 	return(OK);
 	}
+
+
+// 2026-12-18 Numbers of a glossary in an interaction file - by Claude
+// A glossary may give names to the numbers specific to a device, e.g. "Define Green 21" (colour of a pad of the
+// Akai APC mini mk2) in -gl.AKAI_APCmini. ApplyInteraction() calls GlossaryNumbersInLine() for each line of the
+// interaction file, which replaces each word defined in the glossary (TEH[wGlossary], read as text) by a single
+// integer with that integer: "colour Green" becomes "colour 21", "controller #Fader1" "controller #48".
+// Other words are left unchanged.
+
+static int GlossaryNumber(const char *name,long *p_value) {
+	// TRUE if the glossary defines 'name' as a single integer, written to *p_value
+	long pos,posmax,value;
+	int i,is,gap,quote,found,len;
+	char c,**p_line,*p,*q,*right,line[MAXLIN];
+
+	if(!LoadedGl || name[0] == '\0') return(FALSE);
+	len = strlen(name);
+	found = FALSE;
+	p_line = NULL;
+	pos = ZERO; posmax = GetTextLength(wGlossary);
+	while(!found && ReadLine(NO,YES,wGlossary,&pos,posmax,&p_line,&gap) == OK) {
+		if(p_line == NULL || (*p_line)[0] == '\0') continue;
+		MystrcpyHandleToString(MAXLIN,0,line,p_line);
+		quote = FALSE;
+		for(i=0; (c=line[i]) != '\0'; i++) {
+			if(c == '"') quote = !quote;
+			if(!quote && c == '/' && line[i+1] == '/') {
+				line[i] = '\0'; break;
+				}
+			}
+		i = strlen(line) - 1;
+		while(i >= 0 && MySpace(line[i])) line[i--] = '\0';
+		is = 0;
+		while(MySpace(line[is])) is++;
+		if(line[is] == '[') {	// Label
+			while(line[is] != ']' && line[is] != '\0') is++;
+			if(line[is] == '\0') continue;
+			is++;
+			while(MySpace(line[is])) is++;
+			}
+		p = &line[is];
+		if(GlossaryLineIsDefine(p)) {
+			p += 6;
+			while(MySpace(*p)) p++;
+			if(strncmp(p,name,len) != 0 || !MySpace(p[len])) continue;
+			right = p + len;
+			}
+		else if((q = strstr(p,Arrow[1])) != NULL) {	// "-->"
+			if(strncmp(p,name,len) != 0) continue;
+			for(p += len; p < q && MySpace(*p); p++);
+			if(p != q) continue;
+			right = q + strlen(Arrow[1]);
+			}
+		else continue;
+		while(MySpace(*right)) right++;
+		p = right;
+		if(*p == '-' || *p == '+') p++;
+		if(!isdigit((unsigned char)*p)) break;	// Defined, but not as a number
+		while(isdigit((unsigned char)*p)) p++;
+		if(*p != '\0') break;
+		value = atol(right);
+		*p_value = value;
+		found = TRUE;
+		}
+	MyDisposeHandle((Handle*)&p_line);
+	return(found);
+	}
+
+
+int GlossaryNumbersInLine(char ***pp_line) {
+	// Replaces the words of the line that the glossary defines as integers. Returns TRUE if the line changed.
+	char *s,word[MAXLIN],result[MAXLIN];
+	int i,j,k,changed;
+	long value;
+
+	if(!LoadedGl || *pp_line == NULL) return(FALSE);
+	s = **pp_line;
+	changed = FALSE;
+	i = k = 0;
+	while(s[i] != '\0' && k < MAXLIN - 24) {
+		if(((s[i] >= 'A' && s[i] <= 'Z') || s[i] == '|') && (i == 0 || !OkChar(s[i-1]) || s[i-1] == '#')) {
+			// A word that may be a variable (starting with an uppercase character or '|', as in CompileGlossary())
+			j = 0;
+			word[j++] = s[i];
+			while(OkChar(s[i+j]) && j < MAXLIN - 1) {
+				word[j] = s[i+j]; j++;
+				}
+			word[j] = '\0';
+			if(GlossaryNumber(word,&value)) {
+				k += sprintf(&result[k],"%ld",value);
+				changed = TRUE;
+				}
+			else {
+				if(k + j >= MAXLIN - 24) break;
+				strcpy(&result[k],word); k += j;
+				}
+			i += j;
+			s = **pp_line;
+			continue;
+			}
+		result[k++] = s[i++];
+		}
+	if(!changed) return(FALSE);
+	result[k] = '\0';
+	if(s[i] != '\0') return(FALSE);	// Too long: left unchanged
+	MystrcpyStringToHandle(pp_line,result);
+	return(TRUE);
+	}
