@@ -261,6 +261,100 @@ static void AlsaListMorePorts(int input, int busy[]) {
 	}
 #endif
 
+// LIST MIDI PORTS
+
+int ListMIDIPorts(void) {
+	// 2026-12-19 Option --list-midi: lists the MIDI outputs and inputs of the system, opening none, so that the interface can show them before a performance
+	// One line per port: "MIDI output = NUMBER: « NAME »" or "MIDI input = NUMBER: « NAME »", NUMBER being client:port on Linux
+	int nout = 0, nin = 0;
+	#if defined(_WIN64)
+		MIDIOUTCAPS moc;
+		MIDIINCAPS mic;
+		UINT i, numout, numin;
+		numout = midiOutGetNumDevs();
+		numin = midiInGetNumDevs();
+		for(i = 0; i < numout; i++) {
+			if(midiOutGetDevCaps(i,&moc,sizeof(MIDIOUTCAPS)) != MMSYSERR_NOERROR) continue;
+			BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »\n",(int)i,moc.szPname);
+			nout++;
+			}
+		for(i = 0; i < numin; i++) {
+			if(midiInGetDevCaps(i,&mic,sizeof(mic)) != MMSYSERR_NOERROR) continue;
+			BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »\n",(int)i,mic.szPname);
+			nin++;
+			}
+	#endif
+	#if defined(__APPLE__)
+		OSStatus status;
+		MIDIClientRef client;
+		MIDIEndpointRef endpoint;
+		CFStringRef endpointName;
+		ItemCount i, count;
+		char name[MAXNAME];
+		status = MIDIClientCreate(CFSTR("BP3 list"),NULL,NULL,&client); // Starts the MIDI server if needed, so that devices are counted
+		if(status != noErr) {
+			if(status == kMIDINoConnection) BPPrintMessage(0,odError,"=> No connection to the CoreMIDI server\n");
+			else BPPrintMessage(0,odError,"=> MIDIClientCreate failed: OSStatus = %d\n",(int)status);
+			return ABORT;
+			}
+		count = MIDIGetNumberOfDestinations();
+		for(i = 0; i < count; i++) {
+			endpoint = MIDIGetDestination(i);
+			if(!IsMIDIDestinationActive(endpoint)) continue;
+			endpointName = NULL;
+			if(MIDIObjectGetStringProperty(endpoint,kMIDIPropertyName,&endpointName) != noErr) continue;
+			CFStringGetCString(endpointName,name,sizeof(name),kCFStringEncodingUTF8);
+			CFRelease(endpointName);
+			BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »\n",(int)i,name);
+			nout++;
+			}
+		count = MIDIGetNumberOfSources();
+		for(i = 0; i < count; i++) {
+			endpoint = MIDIGetSource(i);
+			if(!IsMIDIDestinationActive(endpoint)) continue;
+			endpointName = NULL;
+			if(MIDIObjectGetStringProperty(endpoint,kMIDIPropertyName,&endpointName) != noErr) continue;
+			CFStringGetCString(endpointName,name,sizeof(name),kCFStringEncodingUTF8);
+			CFRelease(endpointName);
+			BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »\n",(int)i,name);
+			nin++;
+			}
+		MIDIClientDispose(client);
+	#endif
+	#if defined(__linux__)
+		snd_seq_t *handle;
+		snd_seq_client_info_t *cinfo;
+		snd_seq_port_info_t *pinfo;
+		int error, input, client, port, my_client;
+		if((error = snd_seq_open(&handle,"default",SND_SEQ_OPEN_DUPLEX,0)) < 0) {
+			BPPrintMessage(0,odError,"=> Error opening ALSA sequencer « %s »\n",snd_strerror(error));
+			return ABORT;
+			}
+		my_client = snd_seq_client_id(handle);
+		snd_seq_client_info_alloca(&cinfo);
+		snd_seq_port_info_alloca(&pinfo);
+		for(input = 0; input < 2; input++) {
+			snd_seq_client_info_set_client(cinfo,-1);
+			while(snd_seq_query_next_client(handle,cinfo) == 0) {
+				client = snd_seq_client_info_get_client(cinfo);
+				if(client == 0 || client == my_client) continue;
+				snd_seq_port_info_set_client(pinfo,client);
+				snd_seq_port_info_set_port(pinfo,-1);
+				while(snd_seq_query_next_port(handle,pinfo) == 0) {
+					if(!AlsaPortUsable(input,pinfo)) continue;
+					port = snd_seq_port_info_get_port(pinfo);
+					BPPrintMessage(0,odInfo,"MIDI %s = %d:%d « %s »\n",input ? "input" : "output",client,port,snd_seq_port_info_get_name(pinfo));
+					if(input) nin++; else nout++;
+					}
+				}
+			}
+		snd_seq_close(handle);
+	#endif
+	if(nout == 0) BPPrintMessage(0,odInfo,"No MIDI output available\n");
+	if(nin == 0) BPPrintMessage(0,odInfo,"No MIDI input available\n");
+	return OK;
+	}
+
 // OPEN MIDI SYSTEM
 
 int initializeMIDISystem(void) {

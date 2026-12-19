@@ -999,6 +999,7 @@ const char gOptionList[] =
 	"  --eventlistout outfile:      write event list to file 'outfile'\n"
 // "  --midiformat num:       use Midi file format 0, 1, or 2 (default is 1)\n"
 	"  --rtmidi:   play real-time Midi\n"
+	"  --list-midi:   list the MIDI outputs and inputs available, then quit (no action needed)\n"
 	"  --csoundrt port:        play real-time Csound, sending the score to a Csound server listening to UDP port 'port'\n"
 	"                          of this computer, e.g. started with: csound -odac --port=10789 --orc 0-default.orc\n"
 	"                          (with --csoundout, the score is also written to a file)\n"
@@ -1087,6 +1088,10 @@ int ParsePreInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 			}
 		if(strcmp(args[argn], "--short-version") == 0)	{
 			PrintShortVersion();
+			return EXIT;
+			}
+		if(strcmp(args[argn], "--list-midi") == 0)	{ // 2026-12-19 Lists the MIDI outputs and inputs, used by the button "Show/hide MIDI ports" of the interface
+			ListMIDIPorts();
 			return EXIT;
 			}
 		

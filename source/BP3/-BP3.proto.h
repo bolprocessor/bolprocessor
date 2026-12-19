@@ -41,6 +41,7 @@ int mShowCMSettings(int);
 int mOpenAudioMidiSetup(int);
 
 int initializeMIDISystem(void);
+int ListMIDIPorts(void);
 void closeMIDISystem();
 void sendMIDIEvent(int,int,int,int,unsigned char*,int,long);
 FILE* CreateCaptureFile(FILE*);
