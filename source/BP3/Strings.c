@@ -121,7 +121,7 @@ int MystrcpyStringToHandle(char ***pp_t,char *s) {
 		BPPrintMessage(0,odError, "=> Err. MystrcpyStringToHandle(). Input string is NULL\n");
 		return ABORT;
 		}
-	ims = utf8_strsize(s) + 1L;
+	ims = strlen(s) + 1L; // 2026-12-19 Not utf8_strsize(), which counts 0 for a byte 10xxxxxx not following a lead byte (invalid UTF-8): the buffer was too small for strcpy() (found with OSC input, AddressSanitizer) - fixed by Claude
 	if(*pp_t == NULL) {
 		if((*pp_t = (char**) GiveSpace((Size)ims * sizeof(char))) == NULL) {
 			BPPrintMessage(0,odError,"=> Err. MystrcpyStringToHandle(). *pp_t == NULL\n");

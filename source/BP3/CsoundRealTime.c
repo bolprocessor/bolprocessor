@@ -118,6 +118,7 @@
 #else
 	#include <sys/types.h>
 	#include <sys/socket.h>
+	#include <sys/select.h>
 	#include <netinet/in.h>
 	#include <arpa/inet.h>
 	#include <unistd.h>
@@ -362,6 +363,43 @@ START:
 	OSCNoteId = 0;
 	OSCMutedSize = 0L;
 	return OK;
+	}
+
+
+// 2026-12-19 Replies received on the socket sending the notes (OSCInput.c): SuperCollider answers to the address of the sender,
+// as may a program receiving real-time OSC - Claude
+int CsRTReceive(unsigned char* buffer,int size,struct sockaddr_in* from) {
+	// Reads a packet if one is waiting, without waiting: its length, or 0
+	fd_set set;
+	struct timeval tv;
+	int n;
+#if defined(_WIN64)
+	int fromlen;
+#else
+	socklen_t fromlen;
+#endif
+	if(CsRTSocket == CSRT_NOSOCKET || CsRTDump != NULL || !(SuperColliderRT || OSCRT)) return 0;
+	FD_ZERO(&set);
+	FD_SET(CsRTSocket,&set);
+	tv.tv_sec = 0;
+	tv.tv_usec = 0;
+	if(select((int) CsRTSocket + 1,&set,NULL,NULL,&tv) <= 0 || !FD_ISSET(CsRTSocket,&set)) return 0;
+	fromlen = sizeof(*from);
+	n = (int) recvfrom(CsRTSocket,(char*) buffer,size,0,(struct sockaddr*) from,&fromlen);
+	return (n > 0) ? n : 0;
+	}
+
+
+void CsRTSendRaw(const unsigned char* data,int length) {
+	// An OSC message (e.g. /status) to the destination of the notes
+	if(CsRTSocket == CSRT_NOSOCKET || CsRTDump != NULL || !(SuperColliderRT || OSCRT)) return;
+	sendto(CsRTSocket,(const char*) data,length,0,(struct sockaddr*) &CsRTAddress,sizeof(CsRTAddress));
+	return;
+	}
+
+
+int CsRTPlaying(void) {
+	return (CsRTStarted && CsRTSocket != CSRT_NOSOCKET && CsRTDump == NULL);
 	}
 
 
@@ -1016,6 +1054,7 @@ int CsRTFlush(int wait) {
 			SCRTStartGroup();
 			}
 		if(OSCRT) OSCSendAddress("/bp/start");
+		if(SuperColliderRT) SCRepliesStart(); // 2026-12-19 Errors and load of the server (OSCInput.c)
 		CsRTSendGains(TRUE); // 2026-12-12 Volumes of the instruments controlled by MIDI input, 1 (value 90) if their controller has not moved
 		}
 	while(TRUE) {
@@ -1110,6 +1149,7 @@ int CsRTEnd(void) {
 		}
 	if(OSCRT) OSCSendAddress("/bp/end");
 	BPPrintMessage(0,odInfo,"Real-time %s performance: %.3f seconds\n",CsRTName(),CsRTLastEnd);
+	if(CsRTDump == NULL && SuperColliderRT) SCRepliesEnd(); // 2026-12-19 Errors and load of the server (OSCInput.c)
 	if(CsRTDump == NULL && CsRTLateLines > 0L)
 		BPPrintMessage(0,odInfo,"⏱ %ld line(s) sent late, delaying the performance by %.2f s in all\n",CsRTLateLines,CsRTShifted);
 	CsRTStarted = FALSE;
@@ -1255,7 +1295,7 @@ static int CsRTScripts(void) {
 			case 66: strcpy(Message,"Waiting for MIDI Continue (251)"); break;
 			case 128: strcpy(Message,"Waiting for MIDI Stop (252)"); break;
 			}
-		if(!rtMIDI && instr != 46 && instr != 47) BPPrintMessage(0,odWarning,"=> %s, but MIDI input is not active: only STOP can end this wait\n",Message);
+		if(!rtMIDI && !OSCInputOn() && instr != 46 && instr != 47) BPPrintMessage(0,odWarning,"=> %s, but MIDI input is not active: only STOP can end this wait\n",Message);
 		Notify(Message,0);
 		strcpy(Message,"");
 		// Other waits due at this date may end this one (e.g. two notes), so they are all displayed
@@ -1265,7 +1305,7 @@ static int CsRTScripts(void) {
 			if((*p_INscript)[k].time > t) continue;
 			DescribeWait((*p_INscript)[k].scriptline,(*p_INscript)[k].key,(*p_INscript)[k].chan,waits,sizeof(waits));
 			}
-		if(waits[0] != '\0' && !rtMIDI && instr != 46 && instr != 47) strncat(waits," (MIDI input is not active: only STOP can end this wait)",sizeof(waits) - strlen(waits) - 1);
+		if(waits[0] != '\0' && !rtMIDI && !OSCInputOn() && instr != 46 && instr != 47) strncat(waits," (MIDI input is not active: only STOP can end this wait)",sizeof(waits) - strlen(waits) - 1);
 		ShowWait(waits);
 		while(StopPlay) {
 			if((result = stop(1,"CsRTScripts")) != OK) return result;
@@ -2023,6 +2063,7 @@ static void SCRTNoteMessage(OSCBuffer* b,int instrument,double duration,const ch
 	OSCString(b,"/s_new");
 	OSCString(b,tags);
 	OSCString(b,name);
+	SCSynthDefUsed(name); // 2026-12-19 Named when the server reports "SynthDef not found" (OSCInput.c)
 	OSCInt32(b,(uint32_t) -1);	// node ID chosen by the server
 	OSCInt32(b,0);				// add to head
 	OSCInt32(b,(uint32_t) SCRT_GROUP);

@@ -360,6 +360,7 @@ CLEANUP:
 	// CloseFileAndUpdateVolume(&TempRefnum);
 	CloseCsScore(); // note 13 (real-time Csound)
 	CsRTClose(); // note 16 (real-time Csound)
+	OSCInputClose(); // 2026-12-19 OSC input (OSCInput.c)
 	if(rtMIDI) {
 		if(Panic) eventCount = 0L;
 		while(eventCount > 0L) {
@@ -598,6 +599,18 @@ int stop(int now,char* where) {
 		return ABORT;
 		}
 	if((r = ListenToEvents()) != OK) return r;
+	if(OSCInputQuitTaken()) {
+		// 2026-12-19 Message /bp/quit received by OSC input (OSCInput.c): same as the STOP button - Claude
+		WriteTimeFile(TRUE);
+		KeepTimeFile = TRUE;
+		Improvize = PlayAllChunks = FALSE;
+		BPPrintMessage(1,odInfo,"👉 Received the OSC message /bp/quit, which stops the performance (during « %s »)\n",where);
+		Panic = EmergencyExit = TRUE;
+		my_fclose(CapturePtr);
+		CapturePtr = NULL;
+		fflush(NULL);
+		return ABORT;
+		}
 	WriteTimeFile(FALSE);
 	UInt64 current_time = getClockTime(); // microseconds
 	if(!now && (current_time < NextStop)) return(OK); // We only check _stop and _panic every 500 ms, in all modes: opening these files at each call slows down production considerably
@@ -1017,6 +1030,8 @@ const char gOptionList[] =
 	"  --osc-csound-advance ms: with --osc-csound: start the lines this time earlier (the output buffer of Csound, up to 140 ms)\n"
 	"  --rt-dump outfile:      with --csoundrt, --scrt or --osc: write the messages to file 'outfile' as text, each with its date,\n"
 	"                          instead of sending them, and don't wait for real time (no server is needed: used for tests)\n"
+	"  --osc-in port[@address]: in real time, receive OSC messages /bp/note, /bp/cc, /bp/K, /bp/script... on UDP port 'port' of\n"
+	"                          this computer (or of 'address', e.g. 0.0.0.0 for all networks): they act as a MIDI input (see OSCInput.c)\n"
 	"\n"
 	"OPTIONS (Computation):\n"
 /*	"  -s or --start string   use 'string' as the start string (default is \"S\")\n"
@@ -1359,6 +1374,13 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 						return ABORT;
 						}
 					}
+				else if(strcmp(args[argn], "--osc-in") == 0)	{
+					// 2026-12-19 OSC input: messages /bp/... received on this UDP port act as a MIDI input (OSCInput.c) - Claude
+					if(++argn >= argc || OSCInputOption(args[argn]) != OK) {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect UDP port after --osc-in (e.g. 7401, or 7401@0.0.0.0 for all networks)\n\n");
+						return ABORT;
+						}
+					}
 				else if(strcmp(args[argn], "--rt-dump") == 0)	{
 					// 2026-11-22 With --csoundrt, --scrt or --osc: the messages are written to a file as text instead of being sent,
 					// without waiting for real time, so that the outputs of two builds can be compared (run-ctests.sh)
@@ -1508,6 +1530,8 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 			opts->useRealtimeMidi = FALSE;
 			}
 		}
+	// 2026-12-19 OSC input, opened before the MIDI system since it makes BP3 interactive (on Linux, ALSA is then read without blocking) - Claude
+	if(OSCInputOpen((opts->useRealtimeMidi == TRUE || CsoundRT) && CsRTDumpName == NULL) != OK) return ABORT;
 	if(opts->useRealtimeMidi == TRUE) {
 	// BPPrintMessage(0,odInfo,"opts->outputFiles[ofiTraceFile].name = %s\n",opts->outputFiles[ofiTraceFile].name);
 		if(opts->outputFiles[ofiTraceFile].name == NULL) {
@@ -2355,6 +2379,13 @@ void InteractionReceivedQuiet(int on) {
 
 void InteractionReceived(const char* text,int frequent) {
 	int next;
+	char labelled[200];
+	const char* paren;
+	if(OSCInputDispatching() && (paren = strrchr(text,'(')) != NULL && strncmp(paren,"(OSC",4) != 0) {
+		// 2026-12-19 A message received by OSC input (OSCInput.c): "Mute ON (OSC C6 channel 15)" - Claude
+		snprintf(labelled,sizeof(labelled),"%.*sOSC %s",(int)(paren - text + 1),text,paren + 1);
+		text = labelled;
+		}
 	if(frequent) {
 		if(ReceivedQuiet) return;
 		ReceivedSeq++;
@@ -2432,7 +2463,7 @@ void CheckSpaceBar(void) {
 		return;
 		}
 	if(!waiting) {
-		if(strlen(SpacefileName) == 0 && !StdinIsTerminal()) {
+		if(strlen(SpacefileName) == 0 && !StdinIsTerminal() && !OSCInputOn()) { // 2026-12-19 Or the OSC message /bp/space
 			BPPrintMessage(0,odError,"=> The space bar can't be read in this environment (no terminal and no option --traceout). Instruction _script(Wait for Space) is ignored\n");
 			WaitForSpace = FALSE;
 			StopWaiting(0,' ');
@@ -2449,8 +2480,9 @@ void CheckSpaceBar(void) {
 				}
 			BPPrintMessage(0,odInfo,"The space bar will be read in file: %s\n",SpacefileName);
 			}
-		else BPPrintMessage(0,odInfo,"The space bar can only be typed in the terminal (no trace path)\n");
+		else if(StdinIsTerminal()) BPPrintMessage(0,odInfo,"The space bar can only be typed in the terminal (no trace path)\n");
 		if(StdinIsTerminal()) BPPrintMessage(0,odInfo,"The space bar may also be typed in the terminal\n");
+		if(OSCInputOn()) BPPrintMessage(0,odInfo,"The OSC message /bp/space also ends this wait\n");
 #if !defined(_WIN64) && !defined(__BP3_WASM__)
 		if(isatty(STDIN_FILENO)) {
 			enable_raw_mode();
@@ -2470,6 +2502,7 @@ void CheckSpaceBar(void) {
 			}
 		}
 	if(!found) found = KeyboardSpace();
+	if(!found) found = OSCInputSpaceTaken(); // 2026-12-19 Message /bp/space received by OSC input - Claude
 	if(!found) return;
 	BPPrintMessage(0,odInfo,"👉 The space bar has been pressed\n");
 	WaitForSpace = FALSE;

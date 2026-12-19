@@ -120,6 +120,40 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     to Off for its ports.
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#which-controllers
     and https://bolprocessor.org/ableton-live/#which-controllers
+### OSC input
+Read https://bolprocessor.org/interactions-in-midi-and-csound/#osc-input
+In real time (real-time MIDI, Csound, SuperCollider or OSC), BP3 may receive OSC messages
+as well as MIDI messages, e.g. from a phone or tablet app (TouchOSC, Open Stage Control),
+Max, Pd, a sensor, a robot or another program.
+• Set the port below the MIDI ports of the project: "OSC input", then "Settings".
+    The port (e.g. 7401) is the same for all projects of this computer. Empty = off.
+    Check "also from other computers" to receive messages from a phone on the same network.
+• These messages act as MIDI messages received, so the interaction file, the waits
+    (_script(wait for C5 channel 1)) and synchro tags work as with a MIDI input:
+        /bp/note key velocity [channel]     (velocity 0 = key released)
+        /bp/off key [channel]
+        /bp/cc controller value [channel]
+        /bp/bend value [channel]            (0 to 16383, 8192 = centre)
+        /bp/pressure value [channel]
+        /bp/midi status data1 data2         (any MIDI message)
+        /bp/start, /bp/continue, /bp/stop   (MIDI Start, Continue, Stop)
+    Keys, controllers and values are 0 to 127, channels 1 to 16 (1 if missing).
+    Numbers may be integers or decimals (rounded).
+• Other messages:
+        /bp/K index value       same as "Set parameter K<index> = <value>"
+        /bp/script "text"       executes a script instruction (only from this computer)
+        /bp/space               ends _script(Wait for Space)
+        /bp/quit                stops the performance, as the STOP button
+        /bp/ping                answered with /bp/pong
+• The window of the performance shows what was done, e.g. "Mute ON (OSC C6 channel 15)".
+• Example: the TouchOSC layout "BP_TouchOSC_controller.tosc" in the OSC resource folder
+    imitates the AKAI APC mini mk2: 9 faders (/bp/cc 48 to 56), 24 pads (/bp/note 0 to 23),
+    SPACE and STOP. In TouchOSC, send to the IP address of the computer and the port of OSC input.
+• In real-time SuperCollider and OSC, a program receiving the notes may also send these
+    messages back to the address the notes come from.
+• In real-time SuperCollider, errors of the server (e.g. "SynthDef not found") and its
+    load (CPU) are shown in the messages of the performance.
+
 ### Variables
 BP3 recognizes strings starting with an uppercase character as "variables" in grammars
     or in its glossary. It creates a variable if it is not already there, so be careful

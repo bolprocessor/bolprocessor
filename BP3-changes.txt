@@ -6,13 +6,17 @@ https://github.com/bolprocessor/bolprocessor/blob/graphics-for-BP3/BP3-changes.t
 Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
+-----
 2026-12-19 (version 3.8.2)
 Version verification and links have been updated in standalone applications
+The Bol Processor now receives OSC messages:
+https://bolprocessor.org/interactions-in-midi-and-csound/#osc-input
 
 Don't forget to update the PHP interface:
 https://github.com/bolprocessor/php-frontend/
 Also reload the set of examples:
 https://github.com/bolprocessor/bp3-ctests/archive/main.zip
+
 => Running an installer (MacOS/Windows) or a script (Linux) performs all operations in a single step:
 https://bolprocessor.org/install/
 

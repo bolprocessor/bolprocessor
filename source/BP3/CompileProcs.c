@@ -204,7 +204,8 @@ int CreateEventScript(char *x,int quick) {
 		//	BPPrintMessage(0,odError,"=> Err. CreateEventScript(). (*p_Script)[Jscriptline] != NULL\n");
 			BPPrintMessage(0,odError,"=> Error creating a script\n");
 			}
-		if((ptr = (char**) GiveSpace((Size)(utf8_strsize(x)+1))) == NULL) return(ABORT);
+		// 2026-12-19 strlen(), not utf8_strsize(), which is too small for invalid UTF-8 - fixed by Claude
+		if((ptr = (char**) GiveSpace((Size)(strlen(x)+1))) == NULL) return(ABORT);
 		(*p_Script)[Jscriptline] = ptr;
 		MystrcpyStringToTable(p_Script,Jscriptline,x);
 		i = Jscriptline;

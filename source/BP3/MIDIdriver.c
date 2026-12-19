@@ -1401,10 +1401,12 @@ int ListenToEvents() {
 	CheckSpaceBar(); // _script(Wait for Space)
 	CheckWaitEnd(); // Other waits, see ShowWait()
 	ShowInteractionReceived(); // Messages received from the MIDI input, see InteractionReceived()
+	OSCInputPoll(); // 2026-12-19 OSC input and replies of SuperCollider (OSCInput.c) - Claude
 	if(!Interactive) return r;
     #if defined(__linux__)
 		snd_seq_event_t* ev = NULL;
 		int result;
+		if(Seq_handle == NULL) return r; // 2026-12-19 Interactive by OSC input only, without real-time MIDI
 		if((result = snd_seq_event_input(Seq_handle, &ev)) >= 0) {
 			if(ev == NULL) {
 				return r;  // Skip this iteration if the event is NULL
