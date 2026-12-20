@@ -156,7 +156,8 @@ Max, Pd, a sensor, a robot or another program.
     e.g. "robot_horse_pads.tosc" for -gr.robot_horse_pads: the faders and pads of its interaction file,
     named after its comments ("// gait: stand, walk, trot..." after a group of pads). In TouchOSC, window "Connections" (chain icon of the toolbar), tab "OSC": check "Connection 1", UDP,
     Host = IP address of the computer (127.0.0.1 if the same), Send Port = port of OSC input (7401),
-    Receive Port = this port + 1 (7402): the pads of the groups are then lit as on the APC mini mk2.
+    Receive Port empty. The pads of the groups are lit as on the APC mini mk2
+    (if they don't light up, type this port + 1 in Receive Port, e.g. 7402).
     TouchOSC is a commercial app by Hexler, not part of BP3: install it on a phone or tablet
     (App Store, Google Play) or a computer (https://hexler.net/touchosc).
     With the robot of -gr.robot_horse_pads in real-time OSC, the MIDI input and output settings are not used:

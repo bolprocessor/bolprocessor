@@ -357,6 +357,23 @@ int ListMIDIPorts(void) {
 
 // OPEN MIDI SYSTEM
 
+// 2026-12-20 In real-time Csound, SuperCollider and OSC, MIDI ports are only used for interaction (input, silent notes, ticks, lights).
+// A port named in the MIDI settings of the project which is not connected (e.g. a controller replaced by TouchOSC) is then not
+// replaced by another one: the device found by its number or by default had nothing to do with it, and its name replaced the
+// one of the project ("Name(s) of MIDI input or/and output changed..."), so that saving the page lost the settings.
+// It is marked in MIDIinputMissing[] or MIDIoutputMissing[], and nothing is sent to it or read from it.
+char MIDIinputMissing[MAXPORTS], MIDIoutputMissing[MAXPORTS];
+
+static int KeepUnconnected(int input,int index) {
+	char *name;
+	if(index < 0 || index >= MAXPORTS) return FALSE;
+	name = input ? MIDIinputname[index] : MIDIoutputname[index];
+	if(!CsoundRT || name[0] == '\0') return FALSE;
+	if(input) MIDIinputMissing[index] = TRUE;
+	else MIDIoutputMissing[index] = TRUE;
+	return TRUE;
+	}
+
 int initializeMIDISystem(void) {
 	int found,changed,fixed,index;
 	char filename[MAXNAME];
@@ -368,6 +385,7 @@ int initializeMIDISystem(void) {
 	read_midisetup(); // This will modify MIDIinput[], MIDIoutput[], MIDIoutputname[] and MIDIinputname
 	changed = fixed = 0;
 	done_input = done_output = 0;
+	for(i = 0; i < MAXPORTS; i++) MIDIinputMissing[i] = MIDIoutputMissing[i] = FALSE;
 	for(i = 0; i < MAXPORTS; i++) {
 		busyoutput[i] = done_outputport[i] = 0;
 		busyinput[i] = done_inputport[i] = 0;
@@ -475,6 +493,7 @@ int initializeMIDISystem(void) {
 			BPPrintMessage(0,odInfo,"Trying to assign ports to %d output(s) without names but possibly with numbers\n",(MaxOutputPorts - done_output));
 			for(index = 0; index < MaxOutputPorts; index++) {
 				if(done_outputport[index]) continue;
+				if(KeepUnconnected(FALSE,index)) continue; // 2026-12-20
 				found = 0; firstchoice = -1;
 				for(i = 0; i < numMidiOutDevs; i++) {
 					if(busyoutput[i]) continue;
@@ -524,6 +543,7 @@ int initializeMIDISystem(void) {
 			BPPrintMessage(0,odInfo,"Trying to assign ports to %d input(s) without names but possibly with numbers\n",(MaxInputPorts - done_input));
 			for(index = 0; index < MaxInputPorts; index++) {
 				if(done_inputport[index]) continue;
+				if(KeepUnconnected(TRUE,index)) continue; // 2026-12-20
 				found = 0; firstchoice = -1;
 				for(i = 0; i < numMidiInDevs; i++) {
 					if(busyinput[i]) continue;
@@ -731,6 +751,7 @@ int initializeMIDISystem(void) {
 			BPPrintMessage(0,odInfo,"Trying to assign ports to %d output(s) without names but possibly with numbers\n",(MaxOutputPorts - done_output));
 			for(index = 0; index < MaxOutputPorts; index++) {
 				if(done_outputport[index]) continue;
+				if(KeepUnconnected(FALSE,index)) continue; // 2026-12-20
 				found = 0; firstchoice = -1;
 				for(i = 0; i < outputCount; i++) {
 					if(busyoutput[i]) continue;
@@ -781,6 +802,7 @@ int initializeMIDISystem(void) {
 			BPPrintMessage(0,odInfo,"Trying to assign ports to %d input(s) without names but possibly with numbers\n",(MaxInputPorts - done_input));
 			for(index = 0; index < MaxInputPorts; index++) {
 				if(done_inputport[index]) continue;
+				if(KeepUnconnected(TRUE,index)) continue; // 2026-12-20
 				found = 0; firstchoice = -1;
 				for(i = 0; i < inputCount; i++) {
 					if(busyinput[i]) continue;
@@ -907,6 +929,7 @@ int initializeMIDISystem(void) {
 		for(pass = 0; pass < 4; pass++) {
 			for(index = 0; index < MaxInputPorts; index++) {
 				if(busyinput[index] || In_port[index] < 0) continue;
+				if(pass >= 2 && KeepUnconnected(TRUE,index)) continue; // 2026-12-20
 				if(pass < 2 && MIDIinputname[index][0] == '\0') continue;
 				if(pass != 1 && pass < 3 && MIDIinput[index] < 0) continue;
 				if(AlsaFindPort(TRUE,index,pass,busyinput,&client,&port_id,name) != OK) continue;
@@ -924,12 +947,13 @@ int initializeMIDISystem(void) {
 				}
 			}
 		for(index = 0; index < MaxInputPorts; index++)
-			if(!busyinput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI input « %s »\n",MIDIinputname[index]);
+			if(!busyinput[index] && !MIDIinputMissing[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI input « %s »\n",MIDIinputname[index]);
 
 		// Outputs: by name and client:port, by name, by client:port, then by default
 		for(pass = 0; pass < 4; pass++) {
 			for(index = 0; index < MaxOutputPorts; index++) {
 				if(busyoutput[index] || Out_port[index] < 0) continue;
+				if(pass >= 2 && KeepUnconnected(FALSE,index)) continue; // 2026-12-20
 				if(pass < 2 && MIDIoutputname[index][0] == '\0') continue;
 				if(pass != 1 && pass < 3 && MIDIoutput[index] < 0) continue;
 				if(AlsaFindPort(FALSE,index,pass,busyoutput,&client,&port_id,name) != OK) continue;
@@ -948,7 +972,9 @@ int initializeMIDISystem(void) {
 				}
 			}
 		for(index = 0; index < MaxOutputPorts; index++)
-			if(!busyoutput[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI output « %s »\n",MIDIoutputname[index]);
+			if(!busyoutput[index] && !MIDIoutputMissing[index]) BPPrintMessage(0,odError,"=> No port is available for MIDI output « %s »\n",MIDIoutputname[index]);
+		if(CsoundRT && !rtMIDI) // 2026-12-20 Inputs connected while the outputs named are not
+			for(index = 0; index < MaxInputPorts; index++) if(busyinput[index]) rtMIDI = 1;
 
 		// Set non-blocking mode using snd_seq_nonblock()
 		if(Interactive) snd_seq_nonblock(Seq_handle, 1);  // 1 turns on non-blocking mode
@@ -957,6 +983,10 @@ int initializeMIDISystem(void) {
 		AlsaListMorePorts(FALSE,busyoutput);
 		AlsaListMorePorts(TRUE,busyinput);
     #endif
+	for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++)
+		if(MIDIoutputMissing[index]) BPPrintMessage(0,odInfo,"👉 MIDI output « %s » is not connected: it is not used in this performance\n",MIDIoutputname[index]);
+	for(index = 0; index < MaxInputPorts && index < MAXPORTS; index++)
+		if(MIDIinputMissing[index]) BPPrintMessage(0,odInfo,"👉 MIDI input « %s » is not connected: it is not used in this performance\n",MIDIinputname[index]);
 	if(rtMIDI) {
 		save_midisetup();
 		if(changed || fixed) {
@@ -1065,6 +1095,7 @@ void closeMIDISystem() {
 		int length = 3;
 		// Find index of this MIDI input
 		for (index = 0; index < MaxInputPorts; index++) {
+			if(index < MAXPORTS && MIDIinputMissing[index]) continue;
 			if(hMIDIin[MIDIinput[index]] == hMidiIn) break;
 			}
 		if(index >= MaxInputPorts) {
@@ -1260,7 +1291,7 @@ void closeMIDISystem() {
 
 	 //   BPPrintMessage(0,odInfo,"Processing Event: %p source %d port %d\n",ev,source_client,source_port);
 		for(index = 0; index < MaxInputPorts; index++) // 2026-12-03: client and port
-			if(MIDIinput[index] == source_client && (MIDIinputport[index] < 0 || MIDIinputport[index] == source_port)) break;
+			if(!(index < MAXPORTS && MIDIinputMissing[index]) && MIDIinput[index] == source_client && (MIDIinputport[index] < 0 || MIDIinputport[index] == source_port)) break;
 		if(index >= MaxInputPorts) goto SORTIE;
 		unsigned char data_buffer[256];  // Adjust size as needed, especially for SysEx events
 		packet.data = data_buffer;
@@ -1434,7 +1465,7 @@ void SendSysExToControllers(unsigned char* data,int length) {
 		packet = MIDIPacketListAdd(packetList,sizeof(buffer),packet,0,(ByteCount) length,(const Byte*) data);
 		if(packet == NULL) return;
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
-			if(!ControllerOutput[index]) continue;
+			if(!ControllerOutput[index] || MIDIoutputMissing[index]) continue;
 			MIDISend(MIDIoutPort,MIDIoutputdestination[index],packetList);
 			}
     #endif
@@ -1443,7 +1474,7 @@ void SendSysExToControllers(unsigned char* data,int length) {
 			MIDIHDR midiHdr;
 			HMIDIOUT h;
 			int t;
-			if(!ControllerOutput[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
+			if(!ControllerOutput[index] || MIDIoutputMissing[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
 			memset(&midiHdr,0,sizeof(MIDIHDR));
 			midiHdr.lpData = (LPSTR) data;
 			midiHdr.dwBufferLength = midiHdr.dwBytesRecorded = length;
@@ -1456,7 +1487,7 @@ void SendSysExToControllers(unsigned char* data,int length) {
 		if(Seq_handle == NULL) return;
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
 			snd_seq_event_t ev;
-			if(!ControllerOutput[index] || Out_port[index] < 0) continue;
+			if(!ControllerOutput[index] || MIDIoutputMissing[index] || Out_port[index] < 0) continue;
 			snd_seq_ev_clear(&ev);
 			snd_seq_ev_set_subs(&ev);
 			snd_seq_ev_set_direct(&ev);
@@ -1691,7 +1722,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 		targetPort = MIDIoutPort;
 		if(packet) {
 			for(index = 0; index < MaxOutputPorts; index++) {
-				if(index < MAXPORTS && PadLightOutput[index] != lightonly) continue;
+				if(index < MAXPORTS && (PadLightOutput[index] != lightonly || MIDIoutputMissing[index])) continue;
 				if(lightonly) {
 					MIDISend(targetPort, MIDIoutputdestination[index], &packetList);
 					continue;
@@ -1725,7 +1756,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			}
 		for (index = 0; index < MaxOutputPorts; index++) {
 			if(hMIDIout[MIDIoutput[index]] == NULL) continue;
-			if(index < MAXPORTS && PadLightOutput[index] != lightonly) continue;
+			if(index < MAXPORTS && (PadLightOutput[index] != lightonly || MIDIoutputMissing[index])) continue;
 			if(lightonly) {
 				midiOutShortMsg(hMIDIout[MIDIoutput[index]], message);
 				continue;
@@ -1817,7 +1848,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 		for (int index = 0; index < MaxOutputPorts; index++) {
 			// Retrieve the port number for the given client
 			int client = MIDIoutput[index];
-			if(index < MAXPORTS && PadLightOutput[index] != lightonly) continue;
+			if(index < MAXPORTS && (PadLightOutput[index] != lightonly || MIDIoutputMissing[index])) continue;
 			if(!lightonly) {
 				// note 12 (microtonality)
 				if(!tickfallback && !MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;

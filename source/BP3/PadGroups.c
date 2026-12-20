@@ -304,9 +304,9 @@ static void PadLightsResolve(void) {
 	for(i = 0; i < MAXPORTS; i++) PadLightOutput[i] = ControllerOutput[i] = FALSE;
 	if(!rtMIDI) return;
 	for(i = 0; i < MaxOutputPorts && i < MAXPORTS; i++) {
-		if(MIDIoutputname[i][0] == '\0') continue;
+		if(MIDIoutputname[i][0] == '\0' || MIDIoutputMissing[i]) continue; // 2026-12-20 Not connected (MIDIdriver.c)
 		for(j = 0; j < MaxInputPorts && j < MAXPORTS; j++) {
-			if(MIDIinputname[j][0] == '\0') continue;
+			if(MIDIinputname[j][0] == '\0' || MIDIinputMissing[j]) continue;
 			if(SameName(MIDIoutputname[i],MIDIinputname[j])) {
 				// 2026-12-18 An output becomes "lights only" (no music) only if the interaction file has groups of pads:
 				// otherwise a device used as input and output (e.g. a piano) lost the music as soon as a controller was assigned

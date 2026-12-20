@@ -285,6 +285,7 @@ extern int MIDIinput[MAXPORTS], MIDIoutput[MAXPORTS];
 #endif
 extern int MaxInputPorts, MaxOutputPorts;
 extern char PadLightOutput[MAXPORTS];
+extern char MIDIinputMissing[MAXPORTS], MIDIoutputMissing[MAXPORTS]; // 2026-12-20 MIDIdriver.c
 extern char ControllerOutput[MAXPORTS];
 // extern Str255 PascalLine;
 
