@@ -364,11 +364,28 @@ int ListMIDIPorts(void) {
 // It is marked in MIDIinputMissing[] or MIDIoutputMissing[], and nothing is sent to it or read from it.
 char MIDIinputMissing[MAXPORTS], MIDIoutputMissing[MAXPORTS];
 
-static int KeepUnconnected(int input,int index) {
+static int WillKeepUnconnected(int input,int index) {
+	// 2026-12-20 TRUE if a port not found by its name will be kept unconnected (see KeepUnconnected()); nothing is changed
 	char *name;
 	if(index < 0 || index >= MAXPORTS) return FALSE;
 	name = input ? MIDIinputname[index] : MIDIoutputname[index];
-	if(!CsoundRT || name[0] == '\0') return FALSE;
+	return (CsoundRT && name[0] != '\0');
+	}
+
+static int PortsToAssign(int input,int max,int *done_port) {
+	// 2026-12-20 Number of ports not found by their names that will be assigned by number or by default.
+	// Those kept unconnected are not counted, so that no message announces them and no error is given for them.
+	int index,n = 0;
+	for(index = 0; index < max; index++) {
+		if(done_port[index]) continue;
+		if(WillKeepUnconnected(input,index)) continue;
+		n++;
+		}
+	return n;
+	}
+
+static int KeepUnconnected(int input,int index) {
+	if(!WillKeepUnconnected(input,index)) return FALSE;
 	if(input) MIDIinputMissing[index] = TRUE;
 	else MIDIoutputMissing[index] = TRUE;
 	return TRUE;
@@ -439,7 +456,7 @@ int initializeMIDISystem(void) {
 					break;
 					}
 				}
-			if(!done_outputport[index]) BPPrintMessage(0,odError,"No valid output for « %s »\n",MIDIoutputname[index]);
+			if(!done_outputport[index] && !WillKeepUnconnected(FALSE,index)) BPPrintMessage(0,odError,"=> No valid output for « %s »\n",MIDIoutputname[index]);
 			}
 
 		// Assign input ports to those with names
@@ -485,12 +502,13 @@ int initializeMIDISystem(void) {
 					break;
 					}
 				}
-			if(!done_inputport[index]) BPPrintMessage(0,odError,"=> No valid input for « %s »\n",MIDIinputname[index]);
+			if(!done_inputport[index] && !WillKeepUnconnected(TRUE,index)) BPPrintMessage(0,odError,"=> No valid input for « %s »\n",MIDIinputname[index]);
 			}
 
 		// Assign output ports to those without names but possibly with numbers
 		if(done_output <  MaxOutputPorts) {
-			BPPrintMessage(0,odInfo,"Trying to assign ports to %d output(s) without names but possibly with numbers\n",(MaxOutputPorts - done_output));
+			if(PortsToAssign(FALSE,MaxOutputPorts,done_outputport) > 0)
+				BPPrintMessage(0,odInfo,"Trying to assign ports to %d output(s) without names but possibly with numbers\n",PortsToAssign(FALSE,MaxOutputPorts,done_outputport));
 			for(index = 0; index < MaxOutputPorts; index++) {
 				if(done_outputport[index]) continue;
 				if(KeepUnconnected(FALSE,index)) continue; // 2026-12-20
@@ -527,7 +545,7 @@ int initializeMIDISystem(void) {
 						midiOutGetDevCaps(firstchoice, &moc, sizeof(MIDIOUTCAPS));
 						BPPrintMessage(0,odInfo,"MIDI output = %d: « %s »",firstchoice,moc.szPname);
 						BPPrintMessage(0,odInfo," 👉 choice by default\n");
-						strcpy(MIDIoutputname[index],name);
+						strcpy(MIDIoutputname[index],moc.szPname); // 2026-12-20 was 'name', never set on Windows: the name saved was garbage
 						done_output++;
 						busyoutput[firstchoice] = 1;
 						MIDIoutput[index] = firstchoice;
@@ -536,11 +554,12 @@ int initializeMIDISystem(void) {
 					}
 				}
 			}
-		if(!done_output && MaxOutputPorts > 0) BPPrintMessage(0,odError,"=> No port is available for a MIDI output\n");
+		if(!done_output && PortsToAssign(FALSE,MaxOutputPorts,done_outputport) > 0) BPPrintMessage(0,odError,"=> No port is available for a MIDI output\n");
 
 		// Assign input ports to those without names but possibly with numbers
 		if(done_input <  MaxInputPorts) {
-			BPPrintMessage(0,odInfo,"Trying to assign ports to %d input(s) without names but possibly with numbers\n",(MaxInputPorts - done_input));
+			if(PortsToAssign(TRUE,MaxInputPorts,done_inputport) > 0)
+				BPPrintMessage(0,odInfo,"Trying to assign ports to %d input(s) without names but possibly with numbers\n",PortsToAssign(TRUE,MaxInputPorts,done_inputport));
 			for(index = 0; index < MaxInputPorts; index++) {
 				if(done_inputport[index]) continue;
 				if(KeepUnconnected(TRUE,index)) continue; // 2026-12-20
@@ -604,7 +623,7 @@ int initializeMIDISystem(void) {
 					}
 				}
 			}
-		if(!done_input && MaxInputPorts > 0) BPPrintMessage(0,odError,"=> No port is available for a MIDI input\n");
+		if(!done_input && PortsToAssign(TRUE,MaxInputPorts,done_inputport) > 0) BPPrintMessage(0,odError,"=> No port is available for a MIDI input\n");
 
 		// Suggest more options
 		more_outputs = more_inputs = 0;
@@ -632,7 +651,7 @@ int initializeMIDISystem(void) {
 				if(0 && midiInOpen(&hMIDIin[i], i, (DWORD_PTR)MyMIDIInProc, (DWORD_PTR) i, CALLBACK_FUNCTION) != MMSYSERR_NOERROR) {
 					continue; // Skip to next device
 					}
-				BPPrintMessage(0,odInfo,"MIDI intput = %d: « %s »\n",i,mic.szPname);
+				BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »\n",i,mic.szPname);
 				// BPPrintMessage(0,odInfo,"MIDI intput = %d: « %s » (handle %p)\n",i,mic.szPname,(void*)hMIDIin[i]);
 				// midiInClose(hMIDIin[i]);
 				hMIDIin[i] = NULL;
@@ -748,7 +767,8 @@ int initializeMIDISystem(void) {
 			}
 		// Assign output ports to those without names but possibly with numbers
 		if(done_output <  MaxOutputPorts) {
-			BPPrintMessage(0,odInfo,"Trying to assign ports to %d output(s) without names but possibly with numbers\n",(MaxOutputPorts - done_output));
+			if(PortsToAssign(FALSE,MaxOutputPorts,done_outputport) > 0)
+				BPPrintMessage(0,odInfo,"Trying to assign ports to %d output(s) without names but possibly with numbers\n",PortsToAssign(FALSE,MaxOutputPorts,done_outputport));
 			for(index = 0; index < MaxOutputPorts; index++) {
 				if(done_outputport[index]) continue;
 				if(KeepUnconnected(FALSE,index)) continue; // 2026-12-20
@@ -799,7 +819,8 @@ int initializeMIDISystem(void) {
 			}
 		// Assign input ports to those without names but possibly with numbers
 		if(done_input <  MaxInputPorts) {
-			BPPrintMessage(0,odInfo,"Trying to assign ports to %d input(s) without names but possibly with numbers\n",(MaxInputPorts - done_input));
+			if(PortsToAssign(TRUE,MaxInputPorts,done_inputport) > 0)
+				BPPrintMessage(0,odInfo,"Trying to assign ports to %d input(s) without names but possibly with numbers\n",PortsToAssign(TRUE,MaxInputPorts,done_inputport));
 			for(index = 0; index < MaxInputPorts; index++) {
 				if(done_inputport[index]) continue;
 				if(KeepUnconnected(TRUE,index)) continue; // 2026-12-20
