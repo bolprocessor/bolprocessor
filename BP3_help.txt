@@ -146,9 +146,17 @@ Max, Pd, a sensor, a robot or another program.
         /bp/quit                stops the performance, as the STOP button
         /bp/ping                answered with /bp/pong
 • The window of the performance shows what was done, e.g. "Mute ON (OSC C6 channel 15)".
-• Example: the TouchOSC layout "BP_TouchOSC_controller.tosc" in the OSC resource folder
-    imitates the AKAI APC mini mk2: 9 faders (/bp/cc 48 to 56), 24 pads (/bp/note 0 to 23),
-    SPACE and STOP. In TouchOSC, send to the IP address of the computer and the port of OSC input.
+• Example: the TouchOSC layout "BP_TouchOSC_controller.tosc", downloaded with the link
+    "TouchOSC layout" shown below the line "OSC input" once it is on, imitates the AKAI APC mini mk2: 9 faders (/bp/cc 48 to 56), 24 pads (/bp/note 0 to 23),
+    SPACE and STOP.
+    A project whose glossary is -gl.AKAI_APCmini, and which has an interaction file, gets instead its own layout,
+    e.g. "robot_horse_pads.tosc" for -gr.robot_horse_pads: the faders and pads of its interaction file,
+    named after its comments ("// gait: stand, walk, trot..." after a group of pads). In TouchOSC, window "Connections" (chain icon of the toolbar), tab "OSC": check "Connection 1", UDP,
+    Host = IP address of the computer (127.0.0.1 if the same), Send Port = port of OSC input (7401).
+    TouchOSC is a commercial app by Hexler, not part of BP3: install it on a phone or tablet
+    (App Store, Google Play) or a computer (https://hexler.net/touchosc).
+    With the robot of -gr.robot_horse_pads in real-time OSC, the MIDI input and output settings are not used:
+    TouchOSC sends OSC to BP3, which sends OSC to the robot (and its sounds to Csound). No MIDI device is needed.
 • In real-time SuperCollider and OSC, a program receiving the notes may also send these
     messages back to the address the notes come from.
 • In real-time SuperCollider, errors of the server (e.g. "SynthDef not found") and its

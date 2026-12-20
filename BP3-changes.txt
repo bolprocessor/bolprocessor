@@ -7,9 +7,9 @@ Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
 -----
-2026-12-19 (version 3.8.2)
+2026-12-20 (version 3.8.2)
 Version verification and links have been updated in standalone applications
-The Bol Processor now receives OSC messages:
+The Bol Processor now receives OSC messages and communicates with TouchOSC:
 https://bolprocessor.org/interactions-in-midi-and-csound/#osc-input
 
 Don't forget to update the PHP interface:
