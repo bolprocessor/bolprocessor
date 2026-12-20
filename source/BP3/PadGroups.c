@@ -48,6 +48,10 @@
 // that date: in the MIDI queue of real-time Csound, SuperCollider and OSC (CsRTMidiLight()), in the event stack of real-time MIDI.
 // Lights are sent to the MIDI outputs whose name is that of a MIDI input (the controller), and nothing else is sent to them
 // (sendMIDIEvent(), instance PAD_LIGHT_INSTANCE). They are turned off at the end of the run (PadGroupsEnd()).
+// 2026-12-20 With OSC input (OSCInput.c), each light is also sent as "/bp/light KEY STATE COLOUR" (STATE 0 off, 1 dim, 2 lit,
+// 3 blinking) to the programs that sent OSC input, e.g. TouchOSC, whose layouts made by the interface light their pads
+// (PadLightToOSC(), called by sendMIDIEvent() for the lights, or directly without real-time MIDI). Without real-time MIDI,
+// dated lights go through the MIDI queue of real-time Csound, SuperCollider and OSC as well (CsRTMidiLight()).
 
 #ifndef _H_BP3
 #include "-BP3.h"
@@ -318,13 +322,30 @@ static void PadLightsResolve(void) {
 	}
 
 static int PadLightsPossible(void) {
-	if(!rtMIDI || NumberPadGroups == 0) return(FALSE);
+	// TRUE if lights can be sent to MIDI outputs of the controller, or by OSC (2026-12-20)
+	int osc;
+	if(NumberPadGroups == 0) return(FALSE);
+	osc = OSCInputOn();
+	if(!rtMIDI) return(osc);
 	PadLightsResolve();
-	if(NumberLightOutputs == 0 && !SaidNoLightOutput) {
+	if(NumberLightOutputs == 0 && !osc && !SaidNoLightOutput) {
 		SaidNoLightOutput = TRUE;
 		BPPrintMessage(0,odInfo,"👉 The pads of the interaction file are not lit: to light them, add the controller as a MIDI output (same name as its input)\n");
 		}
-	return(NumberLightOutputs > 0);
+	return(NumberLightOutputs > 0 || osc);
+	}
+
+// 2026-12-20 Called by sendMIDIEvent() for each light (instance PAD_LIGHT_INSTANCE), and by PadLightNow() and CsRTSendMidiDue()
+// without real-time MIDI: the light sent by OSC to the programs of the OSC input (TouchOSC)
+void PadLightToOSC(int behaviour,int key,int colour) {
+	int state;
+	if(!OSCInputOn()) return;
+	if(colour == 0) state = 0;					// off
+	else if(behaviour < PADLIGHTSOLID) state = 1;	// 10 to 75% brightness
+	else if(behaviour == PADLIGHTSOLID) state = 2;	// 100%
+	else state = 3;								// pulsing or blinking
+	OSCInputLight(key,state,colour);
+	return;
 	}
 
 static int PadState(PadGroup* g,int i) {
@@ -339,7 +360,8 @@ static void PadLightNow(int key,int behaviour,int colour) {
 	midiData[0] = NoteOn + behaviour;
 	midiData[1] = key;
 	midiData[2] = colour;
-	sendMIDIEvent(PAD_LIGHT_INSTANCE,0,OUTmidi,0,midiData,3,0);
+	if(rtMIDI) sendMIDIEvent(PAD_LIGHT_INSTANCE,0,OUTmidi,0,midiData,3,0); // Also sent by OSC (PadLightToOSC())
+	else PadLightToOSC(behaviour,key,colour);
 	return;
 	}
 
@@ -375,8 +397,14 @@ static void PadLightAt(int key,int behaviour,int colour,Milliseconds date) {
 
 // Called by stop() (main thread): lights of the groups whose choice changed
 int PadGroupsPoll(void) {
-	int j;
+	int i,j;
 	if(NumberPadGroups == 0) return(OK);
+	if(OSCInputLightsRefresh()) {
+		// 2026-12-20 A new program sent OSC input (e.g. TouchOSC started after the performance): it gets all the lights
+		for(j = 0; j < NumberPadGroups; j++)
+			for(i = 0; i < Group[j].n; i++)
+				if(Group[j].sent[i] >= 0) PadLightToOSC(Group[j].sent[i],Group[j].key[i],Group[j].colour);
+		}
 	for(j = 0; j < NumberPadGroups; j++) {
 		if(!Group[j].dirty) continue;
 		if(!PadLightsPossible()) {
@@ -459,7 +487,7 @@ int PadGroupsStartItem(Milliseconds t0) {
 	int j,old,lights;
 	PadGroup *g;
 	if(NumberPadGroups == 0) return(OK);
-	if(CsoundRT) lights = (CsRTMidiTicksOn() && (CsRTDumping() || PadLightsPossible()));
+	if(CsoundRT) lights = ((CsRTMidiTicksOn() || OSCInputOn()) && (CsRTDumping() || PadLightsPossible()));
 	else lights = (!MIDIfileOn && PadLightsPossible());
 	for(j = 0; j < NumberPadGroups; j++) {
 		g = &(Group[j]);
@@ -476,13 +504,28 @@ int PadGroupsStartItem(Milliseconds t0) {
 // Called at the end of the run, before the MIDI ports are closed: turns off the lights
 int PadGroupsEnd(void) {
 	int i,j;
-	if(!LightsSent || !PadLightsPossible()) return(OK);
+	// Called after OSCInputClose(): the lights sent by OSC were turned off by PadGroupsEndOSC()
+	if(!LightsSent || !rtMIDI || NumberPadGroups == 0) return(OK);
+	PadLightsResolve();
+	if(NumberLightOutputs == 0) {
+		LightsSent = FALSE;
+		return(OK);
+		}
 	for(j = 0; j < NumberPadGroups; j++)
 		for(i = 0; i < Group[j].n; i++) {
 			PadLightNow(Group[j].key[i],0,0);
 			Group[j].sent[i] = -1;
 			}
 	LightsSent = FALSE;
+	return(OK);
+	}
+
+// 2026-12-20 Called before OSCInputClose(): the lights sent by OSC are turned off (PadGroupsEnd() turns off those of MIDI outputs later)
+int PadGroupsEndOSC(void) {
+	int i,j;
+	if(!LightsSent || !OSCInputOn()) return(OK);
+	for(j = 0; j < NumberPadGroups; j++)
+		for(i = 0; i < Group[j].n; i++) PadLightToOSC(0,Group[j].key[i],0);
 	return(OK);
 	}
 

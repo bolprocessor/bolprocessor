@@ -360,6 +360,7 @@ CLEANUP:
 	// CloseFileAndUpdateVolume(&TempRefnum);
 	CloseCsScore(); // note 13 (real-time Csound)
 	CsRTClose(); // note 16 (real-time Csound)
+	PadGroupsEndOSC(); // 2026-12-20 Lights of the pads sent by OSC turned off
 	OSCInputClose(); // 2026-12-19 OSC input (OSCInput.c)
 	if(rtMIDI) {
 		if(Panic) eventCount = 0L;

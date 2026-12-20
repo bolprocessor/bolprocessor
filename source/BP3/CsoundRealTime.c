@@ -1364,8 +1364,9 @@ void CsRTMidiTick(int key,int chan,int velocity,double date) {
 
 void CsRTMidiLight(int key,int chan,int velocity,double date) {
 	// 2026-12-17 Light of a pad of a group (PadGroups.c) at 'date' (seconds): sent to the outputs of the lights only (sendMIDIEvent())
+	// 2026-12-20 and by OSC (PadLightToOSC()), also without real-time MIDI
 	CsRTMidiEvent e;
-	if(!CsRTMidiTicksOn()) return;
+	if(!CsRTMidiTicksOn() && !(OSCInputOn() && CsRTSocket != CSRT_NOSOCKET)) return;
 	if(key < 0 || key > 127 || chan < 0 || chan > 15) return;
 	e.time = date;
 	e.key = key;
@@ -1449,7 +1450,8 @@ static void CsRTSendMidiDue(int final) {
 		midiData[0] = NoteOn + CsRTMidiQueue[sent].chan;
 		midiData[1] = CsRTMidiQueue[sent].key;
 		midiData[2] = CsRTMidiQueue[sent].velocity;
-		sendMIDIEvent(CsRTMidiQueue[sent].instance,0,OUTmidi,0,midiData,3,0);
+		if(rtMIDI) sendMIDIEvent(CsRTMidiQueue[sent].instance,0,OUTmidi,0,midiData,3,0);
+		else if(CsRTMidiQueue[sent].instance == PAD_LIGHT_INSTANCE) PadLightToOSC(CsRTMidiQueue[sent].chan,CsRTMidiQueue[sent].key,CsRTMidiQueue[sent].velocity); // 2026-12-20
 		sent++;
 		}
 	if(sent > 0L) {

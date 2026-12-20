@@ -106,6 +106,12 @@ static int OSCInSpace = FALSE;
 static char* OSCInSaid[OSCIN_MAXSAID];
 static int OSCInNumberSaid = 0;
 static long OSCInReceived = 0L;
+// 2026-12-20 Programs that sent OSC input (e.g. TouchOSC), which receive the lights of the pads (OSCInputLight())
+#define OSCIN_MAXPEERS 4
+static struct sockaddr_in OSCInPeer[OSCIN_MAXPEERS];
+static UInt64 OSCInPeerTime[OSCIN_MAXPEERS];
+static int OSCInPeers = 0;
+static int OSCInPeersChanged = FALSE;
 
 static char* SCFailText[SCRT_MAXFAILTEXTS];
 static long SCFailCount[SCRT_MAXFAILTEXTS];
@@ -209,6 +215,8 @@ void OSCInputClose(void) {
 		}
 	for(i = 0; i < OSCInNumberSaid; i++) free(OSCInSaid[i]);
 	OSCInNumberSaid = 0;
+	OSCInPeers = 0;
+	OSCInPeersChanged = FALSE;
 	for(i = 0; i < SCFailTexts; i++) free(SCFailText[i]);
 	SCFailTexts = 0;
 	for(i = 0; i < SCDefsUsed; i++) free(SCDefUsed[i]);
@@ -495,6 +503,68 @@ static void OSCInReplyPong(struct sockaddr_in* from,int reply_socket) {
 	}
 
 
+static void OSCInAddPeer(struct sockaddr_in* from) {
+	// 2026-12-20 The sender of a message received on the OSC input will receive the lights of the pads
+	int i,oldest;
+	UInt64 now = getClockTime();
+	for(i = 0; i < OSCInPeers; i++)
+		if(OSCInPeer[i].sin_addr.s_addr == from->sin_addr.s_addr && OSCInPeer[i].sin_port == from->sin_port) {
+			OSCInPeerTime[i] = now;
+			return;
+			}
+	if(OSCInPeers < OSCIN_MAXPEERS) i = OSCInPeers++;
+	else {
+		for(i = oldest = 0; i < OSCIN_MAXPEERS; i++) if(OSCInPeerTime[i] < OSCInPeerTime[oldest]) oldest = i;
+		i = oldest;
+		}
+	OSCInPeer[i] = (*from);
+	OSCInPeerTime[i] = now;
+	OSCInPeersChanged = TRUE;
+	return;
+	}
+
+
+int OSCInputLightsRefresh(void) {
+	// 2026-12-20 Called by PadGroupsPoll(): TRUE once after a new program sent OSC input, so that it gets all the lights
+	if(!OSCInPeersChanged) return FALSE;
+	OSCInPeersChanged = FALSE;
+	return TRUE;
+	}
+
+
+void OSCInputLight(int key,int state,int colour) {
+	// 2026-12-20 "/bp/light KEY STATE COLOUR" (STATE 0 off, 1 dim, 2 lit, 3 blinking; COLOUR as the velocity lighting a pad of the
+	// APC mini mk2) sent to each program that sent OSC input, at the port it sent from and at the port of the OSC input + 1
+	// (Receive Port of TouchOSC, which may send from another port)
+	unsigned char message[32];
+	struct sockaddr_in to[2 * OSCIN_MAXPEERS];
+	int i,k,n,v[3];
+	if(OSCInSock == OSCIN_NOSOCKET || OSCInPeers == 0) return;
+	memset(message,0,sizeof(message));
+	memcpy(message,"/bp/light",9);	// 12 bytes with padding
+	memcpy(message + 12,",iii",4);	// 8 bytes with padding
+	v[0] = key; v[1] = state; v[2] = colour;
+	for(k = 0; k < 3; k++) {
+		uint32_t x = (uint32_t) v[k];
+		message[20 + 4 * k] = (unsigned char)(x >> 24);
+		message[21 + 4 * k] = (unsigned char)(x >> 16);
+		message[22 + 4 * k] = (unsigned char)(x >> 8);
+		message[23 + 4 * k] = (unsigned char) x;
+		}
+	n = 0;
+	for(i = 0; i < 2 * OSCInPeers; i++) {
+		struct sockaddr_in dest = OSCInPeer[i / 2];
+		if(i % 2 == 1) dest.sin_port = htons((unsigned short)((OSCInPort < 65535) ? OSCInPort + 1 : OSCInPort));
+		for(k = 0; k < n; k++)
+			if(to[k].sin_addr.s_addr == dest.sin_addr.s_addr && to[k].sin_port == dest.sin_port) break;
+		if(k < n) continue;
+		to[n++] = dest;
+		sendto(OSCInSock,(const char*) message,sizeof(message),0,(struct sockaddr*) &dest,sizeof(dest));
+		}
+	return;
+	}
+
+
 static void OSCInDispatch(const char* address,OSCArg* args,int nargs,struct sockaddr_in* from,int reply_socket) {
 	const char* name;
 	int a, b, chan, r, idummy;
@@ -502,8 +572,9 @@ static void OSCInDispatch(const char* address,OSCArg* args,int nargs,struct sock
 	char text[MAXLIN];
 	char** p_line;
 
-	OSCInReceived++;
 	name = address + 4;
+	if(!reply_socket && from != NULL) OSCInAddPeer(from);
+	if(strcmp(name,"ping") != 0 && strcmp(name,"pong") != 0) OSCInReceived++; // TouchOSC layouts send /bp/ping every 2 seconds
 	chan = 1;
 	if(strcmp(name,"note") == 0) {
 		if(!OSCInInt(args,nargs,0,-1,0,127,&a) || !OSCInInt(args,nargs,1,-1,0,127,&b) || !OSCInInt(args,nargs,2,1,1,16,&chan)) {

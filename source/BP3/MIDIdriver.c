@@ -1481,6 +1481,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 	int tickfallback = FALSE;
 	// 2026-12-17 Lights of the pads of a group (PadGroups.c): only to the outputs of the lights (PadLightOutput[]), which receive nothing else
 	int lightonly = (kcurrentinstance == PAD_LIGHT_INSTANCE);
+	if(lightonly && direction == OUTmidi && dataSize == 3) PadLightToOSC(midiData[0] & 0x0F,midiData[1],midiData[2]); // 2026-12-20 Also by OSC (TouchOSC)
 	status = midiData[0];
 	unsigned int pitchBendValue;
 	unsigned char pitchBendLSB, pitchBendMSB;
