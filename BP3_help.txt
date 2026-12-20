@@ -162,6 +162,11 @@ Max, Pd, a sensor, a robot or another program.
     (App Store, Google Play) or a computer (https://hexler.net/touchosc).
     With the robot of -gr.robot_horse_pads in real-time OSC, the MIDI input and output settings are not used:
     TouchOSC sends OSC to BP3, which sends OSC to the robot (and its sounds to Csound). No MIDI device is needed.
+• The same layouts exist for Open Stage Control, a free program whose controls are shown in a window
+    or in the browser of a phone or tablet: "BP_OpenStageControl_controller.json", or the session of the project,
+    e.g. "robot_horse_pads_OpenStageControl.json", downloaded with the link "Open Stage Control session".
+    Download Open Stage Control from https://openstagecontrol.ammd.net/download/. In its launcher, set send = 127.0.0.1:7401
+    (the port of OSC input) and load = the session file, then start it. Its pads are lit too.
 • In real-time SuperCollider and OSC, a program receiving the notes may also send these
     messages back to the address the notes come from.
 • In real-time SuperCollider, errors of the server (e.g. "SynthDef not found") and its
