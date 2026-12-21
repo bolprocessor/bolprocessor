@@ -834,6 +834,14 @@ PRINTPROLONGATIONS:
 					goto SORTIR;
 					}
 				}
+			else if(p >= TALATOKEN) { // 2026-12-20 _tala(), see Prosody.c - by Claude
+				my_sprintf(line,"_tala(%s) ",TalaText(p - TALATOKEN));
+				if((r=Display('\0',nhomo,levpar,homoname,depth,p_maxib,pp_a,&i,istemplate,
+					(tokenbyte)0,(tokenbyte)0,nocode,pp_b,p_ib,f,th,line,NULL,-1)) != OK) {
+					goto SORTIR;
+					}
+				sp = 0;
+				}
 			else {
 		//		Reformat(wind,-1,-1,-1,&Blue,NO,NO);
 				switch(p) {

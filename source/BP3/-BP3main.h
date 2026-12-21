@@ -235,7 +235,7 @@ char **p_DefaultChannel,**p_AlphaCtrlChan,**p_AlphaCtrl,**p_Type,**p_PasteDone,
 	**p_RescaleMode,**p_DelayMode,**p_ForwardMode,
 	**p_ContBegMode,**p_ContEndMode,**p_CoverBegMode,**p_CoverEndMode,
 	**p_TruncBegMode,**p_TruncEndMode,**p_PreRollMode,**p_PostRollMode,**p_CyclicMode,
-	**p_ForceIntegerCycles,**p_StrikeAgain,
+	**p_ForceIntegerCycles,**p_StrikeAgain,**p_Spoken,
 	****pp_Comment,****pp_CsoundScoreText,****p_CsoundTables;
 int **p_AlphaCtrlNr,MaxCsoundTables,**p_CompiledCsoundScore;
 CsoundLine ****pp_CsoundScore;

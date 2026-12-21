@@ -607,6 +607,8 @@ int MakeSound(long *p_kmax,unsigned long imaxstreak,int maxnsequences,long tmin,
 		if(!cswrite || CsoundRT) TimeBaseStartItem(t0,t0 + tmax);
 		// 2026-12-17 Pads of the options played by this item lit at its start (PadGroups.c)
 		if(occurrence == 0) PadGroupsStartItem(t0);
+		// 2026-12-20 Accents and intonation of spoken objects, from the tala of the item (Prosody.c) - by Claude
+		if(cswrite) ProsodyCompute(*p_kmax,t0);
 
 		ItemOutPutOn = TRUE;
 		doneobjects = 0; // Probably useless

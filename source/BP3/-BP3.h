@@ -37,7 +37,7 @@
 #ifndef _H_BP3
 #define _H_BP3
 
-#define SHORT_VERSION "3.8.2"
+#define SHORT_VERSION "3.8.3"
 #define IDSTRING ( "Version " SHORT_VERSION " (" __DATE__ " - " __TIME__ ")")
 #define MAXVERSION 31
 
@@ -529,6 +529,11 @@ enum {
 #define T46 (tokenbyte) 46	// _part()
 #define T47 (tokenbyte) 47	// Remaining variable processed as a silent sound-object
 #define MAXTOKENBYTE 48
+
+// 2026-12-20 _tala() is encoded T12 TALATOKEN + n, n being the index of its definition (Prosody.c) - by Claude
+#define TALATOKEN 100
+#define MAXTALA 64
+#define MAXVIBHAG 32
 
 // Inference modes
 #define ANAL 0	// Modus tollens

@@ -201,7 +201,7 @@ extern char **p_DefaultChannel,**p_PasteDone,
 	**p_PivType,**p_PivMode,**p_RescaleMode,**p_DelayMode,**p_ForwardMode,
 	**p_ContBegMode,**p_ContEndMode,**p_CoverBegMode,**p_CoverEndMode,
 	**p_TruncBegMode,**p_TruncEndMode,**p_PreRollMode,**p_PostRollMode,
-	**p_CyclicMode,**p_ForceIntegerCycles,**p_StrikeAgain,
+	**p_CyclicMode,**p_ForceIntegerCycles,**p_StrikeAgain,**p_Spoken,
 	****pp_Comment,****pp_CsoundScoreText,****p_CsoundTables;
 extern int **p_AlphaCtrlNr,**p_AlphaCtrlChan,MaxCsoundTables,**p_CompiledCsoundScore;
 extern CsoundLine ****pp_CsoundScore;

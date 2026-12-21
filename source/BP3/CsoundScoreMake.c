@@ -63,6 +63,8 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 	long imax,pivloc,trbeg,starttime;
 	double time,x,xx,cents_base,cents_add1,cents_add2,deltakey,dur,**scorearg,alpha1,alpha2,startvalue,endvalue,ratio,oldtime_on;
 	double pitchbend_end;
+	double pros_cents1,pros_cents2,pros_vol,pros_range,pb_base;
+	int prosody;
 	PerfParameters **perf;
 	ParameterStatus **params,**paramscopy;
 	Handle h;
@@ -383,6 +385,18 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 		(*scorearg)[iarg] = x;
 		}
 
+	// 2026-12-20 Prosody of spoken objects (Prosody.c): volume multiplied, pitchbend moved by the cents of the intonation - by Claude
+	prosody = FALSE; pros_vol = 1.; pros_cents1 = pros_cents2 = 0.; pros_range = 0.; pb_base = DEFTPITCHBEND;
+	if(onoffline == LINE && j > 1 && j < Jbol && (*p_Spoken)[j])
+		prosody = ProsodyLine(kcurrentinstance,time_ms,1000. * (*scorearg)[3],&pros_cents1,&pros_cents2,&pros_vol);
+	if(prosody) {
+		pros_range = PitchbendRangeCents(ins,chan);
+		if((*p_CsPitchBendStartIndex)[ins] <= 0 || pros_range <= 0. || !(*p_CsInstrument)[ins].rPitchBend.islogx) {
+			ProsodyNoBend();
+			pros_range = 0.;
+			}
+		}
+
 	iarg = (*p_CsPitchBendStartIndex)[ins];
 	if(iarg > 0) {
 		if((*params)[IPITCHBEND].active) {
@@ -417,6 +431,12 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 				x = (*scorearg)[iarg] + x - DEFTPITCHBEND;
 			else x = (*scorearg)[iarg] * x;
 			}
+		pb_base = x;
+		if(prosody && pros_range > 0.) {
+			x += pros_cents1 * DEFTPITCHBEND / pros_range;
+			if(x < 0.) x = 0.;
+			if(x > 16383.) x = 16383.;
+			}
 		x = Remap(x,ins,IPITCHBEND,&overflow);
 		if(overflow) goto SORTIR;
 		
@@ -440,9 +460,23 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 				x = GetTableValue(alpha2,imax,(*params)[IPITCHBEND].point,startvalue,endvalue);
 				pitchbend_end = x;
 				if(onoffline == LINE) x = (*scorearg)[iarg] + x - DEFTPITCHBEND;
+				pb_base = x;
+				if(prosody && pros_range > 0.) {
+					x += pros_cents2 * DEFTPITCHBEND / pros_range;
+					if(x < 0.) x = 0.;
+					if(x > 16383.) x = 16383.;
+					}
 				x = Remap(x,ins,IPITCHBEND,&overflow);
 				if(overflow) goto SORTIR;
 				}
+			}
+		else if(prosody && pros_range > 0.) {
+			// The end of the line gets the intonation at its end, with the pitchbend of its start
+			x = pb_base + pros_cents2 * DEFTPITCHBEND / pros_range;
+			if(x < 0.) x = 0.;
+			if(x > 16383.) x = 16383.;
+			x = Remap(x,ins,IPITCHBEND,&overflow);
+			if(overflow) goto SORTIR;
 			}
 		(*scorearg)[iarg] = x;
 		// 2026-11-08: the comment shows cents, calculated like cents_add1 from the raw pitchbend.
@@ -476,6 +510,7 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 		// like pitchbend: added on a logarithmic scale, multiplied on a linear scale. It was added on all scales,
 		// giving 62 + 112.45 - 90 = 84.45 instead of 62 * 112.45 / 90 = 77.47 - fixed by Claude
 		if(onoffline == LINE) x = CombineVolume((*scorearg)[iarg],x,ins);
+		if(prosody) x *= pros_vol;
 		x = Remap(x,ins,IVOLUME,&overflow);
 	//	BPPrintMessage(0,odInfo,"--- x = %.2f @ %.3f\n",x,(*scorearg)[2]);
 		if(overflow) goto SORTIR;
@@ -501,6 +536,7 @@ int CscoreWrite(Milliseconds cut_the_end,Rect* p_graphrect,int leftoffset,int to
 			if(alpha2 > -0.1 && alpha2 < 1.1) {
 				x = GetTableValue(alpha2,imax,(*params)[IVOLUME].point,startvalue,endvalue);
 				if(onoffline == LINE) x = CombineVolume((*scorearg)[iarg],x,ins);
+				if(prosody) x *= pros_vol;
 				x = Remap(x,ins,IVOLUME,&overflow);
 				if(overflow) goto SORTIR;
 				}

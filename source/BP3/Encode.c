@@ -309,6 +309,9 @@ tokenbyte **Encode(t_gram* p_gram,int sequence,int notargument, int igram, int i
 				//		BPPrintMessage(1,odInfo,"@@@ case 67 _part(%d)\n",(int)n);
 						(*p_buff)[i++] = T46; (*p_buff)[i++] = (tokenbyte) n;
 						break;
+					case 69: // _tala() 2026-12-20 Encoded T12 TALATOKEN + n, n being its definition in Prosody.c - by Claude
+						(*p_buff)[i++] = T12; (*p_buff)[i++] = (tokenbyte) (TALATOKEN + n);
+						break;
 					case 44: // _value()
 						(*p_buff)[i++] = T35; (*p_buff)[i++] = (tokenbyte) n;
 						break;

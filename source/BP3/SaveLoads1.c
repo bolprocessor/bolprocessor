@@ -1527,6 +1527,7 @@ int ExportPrototypeAsJson(FILE *sojson,int j,int iv,int midicodesize,MIDIcode **
 		SaveIntAsJson(sojson,"ForceIntegerCycles","boolean","Force integer number of cycles",(*p_ForceIntegerCycles)[j]);
 	//	SaveIntAsJson(sojson,"DiscardNoteOffs","boolean","Discard NoteOff's (cyclic play) except in last cycle (MIDI)",(*p_DiscardNoteOffs)[j]);
 		}
+	SaveIntAsJson(sojson,"Spoken","boolean","Spoken (apply prosody)",(*p_Spoken)[j]); // 2026-12-20 See Prosody.c
 	switch((*p_StrikeAgain)[j]) {
 		case 1:
 			strcpy(mode,"ALWAYS");
@@ -1859,6 +1860,7 @@ int LoadObjectPrototypesJSON(const char *json_text) {
 		SO_JSON_MODE("CyclicMode",(*p_CyclicMode)[j],IRRELEVANT);
 		SO_JSON_NUMBER("CyclicAfter",(*p_CyclicAfter)[j],float,0.);
 		SO_JSON_NUMBER("ForceIntegerCycles",(*p_ForceIntegerCycles)[j],int,0);
+		SO_JSON_NUMBER("Spoken",(*p_Spoken)[j],int,0); // 2026-12-20 Prosody of spoken objects, see Prosody.c - by Claude
 		SO_JSON_ENUM("StrikeAgain",SoStrikeNames,SoStrikeValues,(*p_StrikeAgain)[j],-1);
 		// The export only gives the instrument when one is specified
 		if(SoJsonEnum(prototype,"CsoundInstrumentMode",SoCsoundNames,SoCsoundValues,2,&s) != OK)

@@ -392,6 +392,8 @@ int PlayBuffer1(tokenbyte ***pp_buff,int onlypianoroll) {
 
 	// 2026-12-06 Variables defined in the glossary are replaced by their definitions (see Glossary.c) - by Claude
 	if(GlossGram.p_subgram != NULL && (result=ApplyGlossary(pp_buff)) != OK) goto SORTIR;
+	// 2026-12-20 Tala of the item, for the prosody of spoken objects (Prosody.c) - by Claude
+	ProsodyItemTala(*pp_buff);
 
 	/*	BP2 version
 	//// Using glossary

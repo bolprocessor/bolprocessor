@@ -810,6 +810,7 @@ int GetPerformanceControl(char **pp,int arg_nr,int *p_n,int quick,long *p_u,long
 		case 4:	// _script()
 		case 43: // _ins()
 		case 67: // _part()
+		case 69: // _tala() 2026-12-20
 		case 45: // _step()
 		case 46: // _cont()
 		case 47: // _fixed()
@@ -1353,6 +1354,10 @@ BADKTEMPO:
 		case 67: // _part()
 		//	BPPrintMessage(1,odInfo,"@ part = %s\n",line);
 			*p_n = FindPart(line);
+			if(*p_n < 0) return(*p_n);
+			break;
+		case 69: // _tala() 2026-12-20 Tala of the item, used by the prosody of spoken sound-objects (Prosody.c) - by Claude
+			*p_n = FindTala(line);
 			if(*p_n < 0) return(*p_n);
 			break;
 		case 45:

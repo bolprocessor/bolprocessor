@@ -801,6 +801,7 @@ int ClearObjectSpace(void) { // NOT USED
 	MyDisposeHandle((Handle*)&p_CompiledCsoundScore);
 //	MyDisposeHandle((Handle*)&p_DiscardNoteOffs);
 	MyDisposeHandle((Handle*)&p_ForceIntegerCycles);
+	MyDisposeHandle((Handle*)&p_Spoken);
 	MyDisposeHandle((Handle*)&p_PivPos);
 	MyDisposeHandle((Handle*)&p_PreRoll);
 	MyDisposeHandle((Handle*)&p_PostRoll);
@@ -890,6 +891,7 @@ int MakeSoundObjectSpace(void) {
 	if((p_CompiledCsoundScore = (int**) GiveZeroedSpace((Size) jmax *sizeof(int))) == NULL) goto ERR;
 //	if((p_DiscardNoteOffs = (char**) GiveZeroedSpace((Size) jmax *sizeof(char))) == NULL) goto ERR;
 	if((p_ForceIntegerCycles = (char**) GiveZeroedSpace((Size) jmax *sizeof(char))) == NULL) goto ERR;
+	if((p_Spoken = (char**) GiveZeroedSpace((Size) jmax *sizeof(char))) == NULL) goto ERR; // 2026-12-20 Spoken objects get prosody (Prosody.c)
 	if((p_PivPos = (float**) GiveZeroedSpace((Size) jmax *sizeof(float))) == NULL) goto ERR;
 	if((p_PreRoll = (long**) GiveZeroedSpace((Size) jmax *sizeof(long))) == NULL) goto ERR;
 	if((p_PostRoll = (long**) GiveZeroedSpace((Size) jmax *sizeof(long))) == NULL) goto ERR;
@@ -953,7 +955,7 @@ int MakeSoundObjectSpace(void) {
 			= (*p_OkVelocity)[j] = (*p_PasteDone)[j] = FALSE;
 		(*p_BreakTempo)[j] = TRUE;
 		(*p_FixScale)[j] = (*p_ContBeg)[j] = (*p_ContEnd)[j]
-			= (*p_TruncBeg)[j] = (*p_TruncEnd)[j] = (*p_AlphaCtrl)[j] = (*p_ForceIntegerCycles)[j] = FALSE;
+			= (*p_TruncBeg)[j] = (*p_TruncEnd)[j] = (*p_AlphaCtrl)[j] = (*p_ForceIntegerCycles)[j] = (*p_Spoken)[j] = FALSE;
 		(*p_PivType)[j] = 1; (*p_PivMode)[j] = FIXVALUE;
 		(*p_PreRollMode)[j] = (*p_PostRollMode)[j] = PERCENT;
 		(*p_MaxDelay)[j] = (*p_MaxForward)[j] = ZERO;
@@ -1017,7 +1019,7 @@ int SetDefaultObjectProperties(int j) {
 	(*p_CompiledCsoundScore)[j] = 0; 
 	(*p_ContBeg)[j] = (*p_ContEnd)[j] = (*p_OkTransp)[j] = (*p_OkPan)[j] = (*p_OkMap)[j] = (*p_OkVelocity)[j] = (*p_OkArticul)[j] = (*p_OkVolume)[j] = FALSE;
 	(*p_BreakTempo)[j] = TRUE;
-	(*p_FixScale)[j] = (*p_TruncBeg)[j] = (*p_TruncEnd)[j] = (*p_AlphaCtrl)[j] = (*p_ForceIntegerCycles)[j] = FALSE;
+	(*p_FixScale)[j] = (*p_TruncBeg)[j] = (*p_TruncEnd)[j] = (*p_AlphaCtrl)[j] = (*p_ForceIntegerCycles)[j] = (*p_Spoken)[j] = FALSE;
 	(*p_PivType)[j] = 1;
 	(*p_PivMode)[j] = FIXVALUE;
 	(*p_PreRollMode)[j] = (*p_PostRollMode)[j] = PERCENT;
@@ -1115,6 +1117,7 @@ int ResizeObjectSpace(int reset,int maxsounds,int addbol) {
 	MySetHandleSize((Handle*)&p_CompiledCsoundScore,(Size)maxsounds*sizeof(int));
 //	MySetHandleSize((Handle*)&p_DiscardNoteOffs,(Size)maxsounds*sizeof(char));
 	MySetHandleSize((Handle*)&p_ForceIntegerCycles,(Size)maxsounds*sizeof(char));
+	MySetHandleSize((Handle*)&p_Spoken,(Size)maxsounds*sizeof(char));
 	MySetHandleSize((Handle*)&p_PivPos,(Size)maxsounds*sizeof(float));
 	MySetHandleSize((Handle*)&p_PreRoll,(Size)maxsounds*sizeof(long));
 	MySetHandleSize((Handle*)&p_PostRoll,(Size)maxsounds*sizeof(long));

@@ -91,6 +91,7 @@ int ResetPrototype(int j) {
 	(*p_Resolution)[j] = 1;
 	(*p_Tref)[j] = ZERO;
 	(*p_ForceIntegerCycles)[j] = FALSE;
+	(*p_Spoken)[j] = FALSE;
 	(*p_DefaultChannel)[j] = (*p_Quan)[j] = 0;
 	// BPPrintMessage(0,odInfo,"=> §&§ DefaultChannel[%d] = %d\n",j,(*p_DefaultChannel)[j]);
 	(*p_StrikeAgain)[j] = -1;

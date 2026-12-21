@@ -2900,7 +2900,7 @@ int CreateSilentSoundObject(int p) {
 		(*p_Dur)[p] = 1000L;
 		(*p_OkExpand)[p] = (*p_OkCompress)[p] = (*p_OkRelocate)[p] = TRUE;
 		(*p_BreakTempo)[p] = TRUE;
-		(*p_FixScale)[p] = (*p_ContBeg)[p] = (*p_ContEnd)[p] = (*p_TruncBeg)[p] = (*p_TruncEnd)[p] = (*p_AlphaCtrl)[p] = (*p_ForceIntegerCycles)[p] = FALSE;
+		(*p_FixScale)[p] = (*p_ContBeg)[p] = (*p_ContEnd)[p] = (*p_TruncBeg)[p] = (*p_TruncEnd)[p] = (*p_AlphaCtrl)[p] = (*p_ForceIntegerCycles)[p] = (*p_Spoken)[p] = FALSE;
 		(*p_PivType)[p] = PIVBEG; (*p_PivMode)[p] = FIXVALUE;
 		(*p_PreRollMode)[p] = (*p_PostRollMode)[p] = PERCENT;
 		(*p_MaxDelay)[p] = (*p_MaxForward)[p] = ZERO;
