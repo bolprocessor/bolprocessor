@@ -166,7 +166,8 @@ Max, Pd, a sensor, a robot or another program.
     or in the browser of a phone or tablet: "BP_OpenStageControl_controller.json", or the session of the project,
     e.g. "robot_horse_pads_OpenStageControl.json", downloaded with the link "Open Stage Control session".
     Download Open Stage Control from https://openstagecontrol.ammd.net/download/. In its launcher, set send = 127.0.0.1:7401
-    (the port of OSC input) and load = the session file, then start it. Its pads are lit too.
+    (the port of OSC input) and load = the session file, then start it. These fields can only be changed
+    while its server is stopped (square button at the top left). Its pads are lit too.
 • In real-time SuperCollider and OSC, a program receiving the notes may also send these
     messages back to the address the notes come from.
 • In real-time SuperCollider, errors of the server (e.g. "SynthDef not found") and its
@@ -761,6 +762,30 @@ Indicates that the next silence is a breath (a "grace rest"), as written by the 
     MusicXML scores, e.g. "D4 F4 _breath 1/6 Eb4". The silence is played, but the ticks
     of a time base and the beats of the graphics are delayed by its duration instead of
     counting it.
+### _tala(x) [Performance control]
+Declares the tala (rhythmic cycle) of the item, for the prosody of spoken sound-objects,
+    e.g. "_tala(x.4 2.4 0.4 3.4, 1/4)" for tintal. Sam is the start of the item.
+• Before the comma: the vibhags, each a clap sign and its number of matras: "x" is sam,
+    "0" is khali (wave), "2", "3"... are tali (claps). Write "2.4" for a tali of 4 matras.
+    Examples: "x.3 0.3" (dadra), "0.3 1.2 2.2" (rupak, whose sam is khali).
+• After the comma: the duration of a matra in beats of the metronome (1 by default), e.g.
+    "1/4" when a matra takes 4 bols at speed "/16" with a beat of 4 seconds.
+• Only objects whose prototype is "Spoken" are affected. See "Spoken objects".
+### Spoken objects [Sound-objects]
+A sound-object prototype marked "Spoken (apply prosody)" (key "Spoken" of the "-so" file)
+    is a spoken syllable, such as a bol. When the item contains "_tala()", the console
+    gives it an accent and an intonation, in Csound scores, real-time Csound,
+    real-time SuperCollider and real-time OSC.
+• Accents (volume): +6 dB on sam, +4 dB at the start of a tali, +1.5 dB at the start of
+    khali, +2 dB on the other matras. Bols of a khali vibhag are 2 dB softer.
+• Intonation (pitchbend): each phrase falls by 200 cents from its start to its end, bols
+    on a matra are 60 cents higher (120 on sam), and the last bol of a phrase of three or
+    more falls by 350 cents.
+• A phrase is a run of spoken objects in the same field, ending at a silence or at sam.
+• The Csound instrument needs pitchbend arguments and a pitchbend range (e.g. 1200
+    cents); otherwise only the accents are applied.
+• Example: "-gr.dhati" (instruments "-cs.dhati" and "-sc.dhati"). How to make the syllables
+    and the instruments: https://bolprocessor.org/speech-synthesis/
 ### _velcont [Performance control]
 Indicates that velocity should change continuously. [Equivalent to "_velstep" in
     current version]
