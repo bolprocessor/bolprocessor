@@ -1581,6 +1581,12 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 			if((r = MIDIflush(FALSE,FALSE)) != OK) return r;
 			Notify("Real-time MIDI started",0);
 			}
+		else if(CsoundRT) {
+			// 2026-12-22 No MIDI port connected in real-time Csound, SuperCollider or OSC, which play without MIDI: Notify(...,1) opened a dialog (zenity on Linux, 5 s; MessageBox on Windows) that delayed the performance - fixed by Claude
+			BPPrintMessage(0,odInfo,"👉 No MIDI input or output is connected: this performance will be played without MIDI\n");
+			rtMIDI = Interactive = FALSE;
+			opts->useRealtimeMidi = FALSE;
+			}
 		else Notify("Real-time MIDI failed to start",1);
 		}
 	return OK;
