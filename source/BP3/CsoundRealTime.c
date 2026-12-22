@@ -181,6 +181,14 @@ static double CsRTFirstSent = -1.;	// seconds from the start of the clock to the
 static double CsRTShifted = 0.;		// seconds by which late lines have shifted the performance
 static long CsRTLateLines = 0L;
 static UInt64 SCRTClockToNTP = 0;	// real-time SuperCollider: NTP time (32.32 fixed point) minus getClockTime() in the same unit
+#define INSTRSHOWN 1024	// 2026-12-22 Instruments shown in the window of the performance, see CsRTInstrumentSelected()
+#define INSTRSTAY 500
+static char InstrShown[INSTRSHOWN];
+static char InstrPending[1000];
+extern char InstrumentfileName[500];
+#define INSTRNOTFOUND 16
+static char InstrNotFound[INSTRNOTFOUND][64];	// Arguments of _ins() not found when the grammar or data was encoded, see CsRTInstrumentNotFound()
+static int InstrNotFoundN = 0;
 static long OSCNoteId = 0;			// real-time OSC: number of the last note
 static long* OSCMuted = NULL;		// 2026-12-04 real-time OSC: ids of the notes not sent because of "IN Mute ON", whose /bp/env and /bp/off are not sent either - by Claude
 static long OSCMutedSize = 0L, OSCMutedMax = 0L;
@@ -264,6 +272,8 @@ static const char* CsRTName(void);
 static int SCRTSend(OSCBuffer* b);
 static void SCRTCalibrate(void);
 static int SCRTInstrumentIndex(int instrument);
+static void CsRTInstrumentSelected(int instrument);
+static void CsRTInstrumentsNotFoundShow(void);
 static void SCRTNoteMessage(OSCBuffer* b,int instrument,double duration,const char* fields);
 static void OSCNoteMessage(OSCBuffer* b,OSCBuffer* off,int instrument,double duration,const char* fields);
 static void OSCSendAddress(const char* address);
@@ -349,6 +359,8 @@ START:
 	CsRTStarted = FALSE;
 	CsRTLastEnd = 0.;
 	CsRTNumberInstruments = 0;
+	memset(InstrShown,0,sizeof(InstrShown)); // 2026-12-22 Each instrument is shown once per performance, see CsRTInstrumentSelected()
+	InstrPending[0] = '\0';
 	CsRTSaidError = 0;
 	CsRTDumpDate = 0.;
 	if(CsRTDump != NULL) {} // Message given above
@@ -920,6 +932,7 @@ static int CsRTSendDue(void) {
 			CsRTFreeEvent(&e);
 			continue;
 			}
+		if(CsRTDump == NULL && e.head[0] == 'i') CsRTInstrumentSelected(atoi(e.head + 1)); // 2026-12-22 Shown in the window of the performance
 		if(CsRTDump == NULL && CsRTFirstSent < 0.) {
 			CsRTFirstSent = ((double) now - (double) CsRTStartClock) / 1000000.;
 			BPPrintMessage(0,odInfo,"⏱ Computed %.1f s before the clock started; first notes sent %.2f s after it started\n",
@@ -1055,6 +1068,7 @@ int CsRTFlush(int wait) {
 			}
 		if(OSCRT) OSCSendAddress("/bp/start");
 		if(SuperColliderRT) SCRepliesStart(); // 2026-12-19 Errors and load of the server (OSCInput.c)
+		CsRTInstrumentsNotFoundShow(); // 2026-12-22 Arguments of _ins() not found, shown with the first instruments played
 		CsRTSendGains(TRUE); // 2026-12-12 Volumes of the instruments controlled by MIDI input, 1 (value 90) if their controller has not moved
 		}
 	while(TRUE) {
@@ -2024,6 +2038,94 @@ static void SCRTStartGroup(void) {
 	return;
 	}
 
+
+// 2026-12-22 Instruments played, shown in the window of the performance (produce.php), so that one can check the instrument chosen by _ins():
+// the first note of each instrument sent in a performance (not with --rt-dump) gives "Instrument 7 « guitar » (-cs.0-default)", in real-time
+// SuperCollider followed by the SynthDef playing it. Lines are printed among the messages of the console, and written to the '_instrument' file
+// (InstrumentfileName, next to the '_received' file) as "NUMBER<tab>TEXT" by ShowInstrumentsSelected(), called by ListenToEvents() in the main
+// thread, at most every INSTRSTAY ms: instruments starting together (e.g. the parts of a quartet) are written on the same line. Read by time_poll.php - Claude
+
+static void CsRTInstrumentSelected(int instrument) {
+	char text[300], synthdef[140];
+	const char *name, *file;
+	int ins;
+	size_t length;
+	if(instrument < 0) return;
+	if(instrument < INSTRSHOWN) {
+		if(InstrShown[instrument]) return;
+		InstrShown[instrument] = TRUE;
+		}
+	ins = SCRTInstrumentIndex(instrument);
+	name = (ins >= 0 && pp_CsInstrumentName != NULL && (*pp_CsInstrumentName)[ins] != NULL) ? *((*pp_CsInstrumentName)[ins]) : "";
+	file = NoCsoundInstrumentFile() ? "" : BaseName(FileName[wCsoundResources]);
+	if(name[0] != '\0') snprintf(text,sizeof(text),"Instrument %d « %s »%s%s%s",instrument,name,
+		file[0] ? " (" : "",file,file[0] ? ")" : "");
+	else if(file[0]) snprintf(text,sizeof(text),"Instrument %d, not described in « %s »",instrument,file);
+	else snprintf(text,sizeof(text),"Instrument %d, no instrument file",instrument);
+	if(SuperColliderRT) {
+		// The SynthDef playing it, as chosen by SCRTArguments()
+		if(SuperColliderResource && name[0] != '\0') snprintf(synthdef,sizeof(synthdef),"%s",name);
+		else snprintf(synthdef,sizeof(synthdef),"bp%d",instrument);
+		length = strlen(text);
+		snprintf(text + length,sizeof(text) - length," ➡ SynthDef « %s »",synthdef);
+		}
+	BPPrintMessage(0,odInfo,"🎼 %s\n",text);
+	length = strlen(InstrPending);
+	if(length + strlen(text) + 4 >= sizeof(InstrPending)) return; // Too many at once: the others are in the messages of the console
+	if(length > 0) strcat(InstrPending," · ");
+	strcat(InstrPending,text);
+	return;
+	}
+
+void CsRTInstrumentNotFound(const char* name) {
+	// 2026-12-22 Called by FindCsoundInstrument() (Csound.c) when the argument of _ins() is not an instrument of the '-cs' or '-sc' file: its notes are played
+	// by instrument 1. The warning is printed then, before the performance; in real time it is shown again at the start of the performance - Claude
+	int i;
+	for(i = 0; i < InstrNotFoundN; i++) if(strcmp(InstrNotFound[i],name) == 0) return;
+	if(InstrNotFoundN >= INSTRNOTFOUND) return;
+	snprintf(InstrNotFound[InstrNotFoundN++],sizeof(InstrNotFound[0]),"%s",name);
+	return;
+	}
+
+static void CsRTInstrumentsNotFoundShow(void) {
+	// At the start of a real-time performance: "_ins(12) not found in « -cs.0-default »: played by instrument 1 « piano »"
+	char text[300], played[140];
+	const char *file, *name;
+	int i, ins;
+	size_t length;
+	if(CsRTDump != NULL || InstrNotFoundN == 0) return;
+	file = NoCsoundInstrumentFile() ? "" : BaseName(FileName[wCsoundResources]);
+	ins = SCRTInstrumentIndex(1);
+	name = (ins >= 0 && pp_CsInstrumentName != NULL && (*pp_CsInstrumentName)[ins] != NULL) ? *((*pp_CsInstrumentName)[ins]) : "";
+	if(name[0] != '\0') snprintf(played,sizeof(played),"instrument 1 « %s »",name);
+	else strcpy(played,"instrument 1");
+	for(i = 0; i < InstrNotFoundN; i++) {
+		if(file[0]) snprintf(text,sizeof(text),"_ins(%s) not found in « %s »: played by %s",InstrNotFound[i],file,played);
+		else snprintf(text,sizeof(text),"_ins(%s) not found: played by %s",InstrNotFound[i],played);
+		length = strlen(InstrPending);
+		if(length + strlen(text) + 4 >= sizeof(InstrPending)) break;
+		if(length > 0) strcat(InstrPending," · ");
+		strcat(InstrPending,text);
+		}
+	return;
+	}
+
+void ShowInstrumentsSelected(void) {
+	static unsigned long number = 0L;
+	static UInt64 lastwrite = 0;
+	UInt64 now;
+	FILE* ptr;
+	if(InstrPending[0] == '\0' || InstrumentfileName[0] == '\0') return;
+	now = getClockTime() / 1000; // ms
+	if(lastwrite > 0 && now < lastwrite + INSTRSTAY) return;
+	ptr = my_fopen(1,InstrumentfileName,"w");
+	if(ptr == NULL) return;
+	fprintf(ptr,"%lu\t%s\n",++number,InstrPending); // The number tells the browser that this is a new line, even with the same text
+	my_fclose(ptr);
+	InstrPending[0] = '\0';
+	lastwrite = now;
+	return;
+	}
 
 static int SCRTInstrumentIndex(int instrument) {
 	// Index in the '-cs' or '-sc' file of the instrument numbered 'instrument', or -1 if there is none

@@ -1453,6 +1453,7 @@ int ListenToEvents() {
 	CheckSpaceBar(); // _script(Wait for Space)
 	CheckWaitEnd(); // Other waits, see ShowWait()
 	ShowInteractionReceived(); // Messages received from the MIDI input, see InteractionReceived()
+	ShowInstrumentsSelected(); // 2026-12-22 Instruments played in real-time Csound, SuperCollider and OSC (CsoundRealTime.c)
 	OSCInputPoll(); // 2026-12-19 OSC input and replies of SuperCollider (OSCInput.c) - Claude
 	if(!Interactive) return r;
     #if defined(__linux__)

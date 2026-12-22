@@ -771,9 +771,11 @@ int FindCsoundInstrument(char* line) {
 		}
 	if(isnumber) {
 		BPPrintMessage(0,odError,"=> Instrument #%d was not found in a '-cs' or '-sc' instrument file\n",i);
+		CsRTInstrumentNotFound(line); // 2026-12-22 Shown again in the window of a real-time performance
 		return(1);
 		}
 	else BPPrintMessage(0,odError,"=> Instrument \"%s\" was not found in a '-cs' or '-sc' instrument file\n",line);
+	CsRTInstrumentNotFound(line);
 	return(1);
 	}
 

@@ -581,6 +581,8 @@ void CheckWaitEnd(void);
 void InteractionReceived(const char*,int);
 void InteractionReceivedQuiet(int);
 void ShowInteractionReceived(void);
+void ShowInstrumentsSelected(void);
+void CsRTInstrumentNotFound(const char*);
 void InteractionProblem(const char* format,...);
 void InteractionProblemsFlush(void);
 int Ctrl_adjust(MIDI_Event*,int,int,int);

@@ -59,6 +59,7 @@ char WaitSpacefileName[500] = {0}; // Created by the console while it waits for 
 char WaitfileName[500] = {0}; // Created by the console while it waits for a note, MIDI Start, Continue or Stop, or forever, see ShowWait()
 extern char InteractionfileName[500]; // 2026-12-17 Defined in Interaction.c, see InteractionProblem()
 char ReceivedfileName[500] = {0}; // Messages received from the MIDI input and performed, see ShowInteractionReceived() (2026-12-04)
+char InstrumentfileName[500] = {0}; // 2026-12-22 Instruments played in real-time Csound, SuperCollider and OSC, see ShowInstrumentsSelected() (CsoundRealTime.c)
 static int WaitShown = FALSE;
 int KeepTimeFile = FALSE; // Set when the performance is stopped, so that produce.php can display its date
 
@@ -403,6 +404,7 @@ CLEANUP:
 	if(strlen(WaitSpacefileName) > 0) remove(WaitSpacefileName);
 	if(strlen(WaitfileName) > 0) remove(WaitfileName);
 	if(strlen(ReceivedfileName) > 0) remove(ReceivedfileName);
+	if(strlen(InstrumentfileName) > 0) remove(InstrumentfileName);
 	CreateDoneFile();
 	free(eventStack);
 	return EXIT_SUCCESS;
@@ -488,6 +490,8 @@ void CreateStopFile(void) {
 				remove(WaitfileName);
 				snprintf(ReceivedfileName,sizeof(ReceivedfileName),"%s_received",thefile);
 				remove(ReceivedfileName);
+				snprintf(InstrumentfileName,sizeof(InstrumentfileName),"%s_instrument",thefile);
+				remove(InstrumentfileName);
 				// 2026-12-17 Problems of the interaction file, shown by the window of the performance (see InteractionProblem() in Interaction.c)
 				snprintf(InteractionfileName,sizeof(InteractionfileName),"%s_interaction",thefile);
 				remove(InteractionfileName);
