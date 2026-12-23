@@ -87,6 +87,159 @@ int InitSectionEnds(char **p_line) {
 	}
 
 
+// 2026-12-23 Rules written on several lines (BP2 grammars such as -gr.Rajeev) - by Claude
+// JoinRuleLines() rewrites the text of the grammar before it is compiled:
+// - the glyph '¬' (BP2's line continuation) is a line break; '¬' followed by spaces and the end of the line counts as one line break;
+// - a line containing "->" or "<-" (an arrow) starts a new rule;
+// - a line following a rule (or its continuation) is joined to it with a space, unless it is empty, a "//" comment (kept after the rule),
+//   a separator of subgrammars (only '-', at least 4), a file name ("-se.NAME", "+sc.NAME"...), a subgrammar type (RND, ORD...),
+//   or a section header (INIT:, TIMEPATTERNS:, TEMPLATES:, DATA:, COMMENT:); the text after DATA: or COMMENT: is left unchanged.
+// Every later reading of the grammar (compilation, renumbering, production) then finds each rule on a single line.
+
+static int LineHasArrow(const char *s,long n) {
+	long i;
+	for(i=0; i + 1 < n; i++) {
+		if(s[i] == '-' && s[i+1] == '>') return(TRUE);
+		if(s[i] == '<' && s[i+1] == '-') return(TRUE);
+		}
+	return(FALSE);
+	}
+
+static int LineStartsWith(const char *s,long n,const char *word) {
+	long k = (long) strlen(word);
+	return(n >= k && strncmp(s,word,(size_t)k) == 0);
+	}
+
+static int LineCanContinueRule(const char *s,long n) {
+	long i;
+	int type,notbp;
+	char buf[16],*p;
+
+	if(n == 0) return(FALSE);
+	if(LineStartsWith(s,n,"//")) return(FALSE);
+	for(i=0; i < n && s[i] == '-'; i++);
+	if(i == n && n >= 4) return(FALSE); // Separator of subgrammars
+	if(n >= 4 && (s[0] == '-' || s[0] == '+') && isalpha((unsigned char)s[1]) && isalpha((unsigned char)s[2])
+		&& s[3] == '.') return(FALSE); // File name
+	if(LineStartsWith(s,n,"INIT:") || LineStartsWith(s,n,"TIMEPATTERNS:") || LineStartsWith(s,n,"TEMPLATES:")
+		|| LineStartsWith(s,n,"DATA:") || LineStartsWith(s,n,"COMMENT:")) return(FALSE);
+	for(i=0; i < n && i < 15 && s[i] != ' ' && s[i] != '\t' && s[i] != '['; i++) buf[i] = s[i];
+	buf[i] = '\0';
+	if(i < 15) {
+		p = buf;
+		notbp = NotBPCase[2];
+		type = GetSubgramType(&p);
+		NotBPCase[2] = notbp;
+		if(type != -1) return(FALSE);
+		}
+	return(TRUE);
+	}
+
+static int AppendText(char **p_out,long *p_len,long *p_size,const char *s,long n) {
+	char *q;
+	if(*p_len + n + 1 > *p_size) {
+		*p_size = 2 * (*p_len + n + 1) + 256;
+		if((q = (char*) realloc(*p_out,(size_t)(*p_size))) == NULL) return(ABORT);
+		*p_out = q;
+		}
+	memcpy(*p_out + *p_len,s,(size_t)n);
+	*p_len += n;
+	(*p_out)[*p_len] = '\0';
+	return(OK);
+	}
+
+static int JoinRuleLines(int w) {
+	char **h,*text,*out,*pend,*defer,*seg;
+	long length,i,j,start,end,segstart,segend,s0,s1,len,size,plen,psize,dlen,dsize;
+	int inrule,stopped,changed,r;
+	const char *notsign = "\xC2\xAC"; // '¬' in UTF-8
+
+	if(TEH[w] == NULL) return(OK);
+	h = WindowTextHandle(TEH[w]);
+	if(h == NULL || *h == NULL) return(OK);
+	length = (long) strlen(*h);
+	if((text = (char*) malloc((size_t)(length + 1))) == NULL) return(ABORT);
+	memcpy(text,*h,(size_t)(length + 1));
+
+	out = pend = defer = NULL;
+	len = size = plen = psize = dlen = dsize = 0;
+	inrule = stopped = changed = FALSE;
+	r = OK;
+	if(AppendText(&out,&len,&size,"",0) != OK || AppendText(&pend,&plen,&psize,"",0) != OK
+		|| AppendText(&defer,&dlen,&dsize,"",0) != OK) { r = ABORT; goto QUIT; }
+
+#define FLUSHRULE \
+	if(inrule) { \
+		if(AppendText(&out,&len,&size,pend,plen) != OK || AppendText(&out,&len,&size,"\n",1) != OK \
+			|| AppendText(&out,&len,&size,defer,dlen) != OK) { r = ABORT; goto QUIT; } \
+		plen = dlen = 0; inrule = FALSE; \
+		}
+
+	for(start=0; start < length; start = end + 1) {
+		for(end=start; end < length && text[end] != '\n'; end++);
+		if(stopped) {
+			if(AppendText(&out,&len,&size,text + start,end - start + (end < length)) != OK) { r = ABORT; goto QUIT; }
+			continue;
+			}
+		// The line is text[start..end[, without its '\r' if CRLF
+		s1 = end;
+		if(s1 > start && text[s1-1] == '\r') s1--;
+		// Split it at each '¬'
+		for(segstart=start; segstart <= s1; segstart = segend + 2) {
+			for(segend=segstart; segend < s1 && !(segend + 1 < s1 && text[segend] == notsign[0] && text[segend+1] == notsign[1]); segend++);
+			if(segend < s1) changed = TRUE; // A '¬' at segend
+			else segend = s1;
+			seg = text + segstart;
+			s0 = segstart;
+			// Trim the segment
+			for(i=segstart; i < segend && MySpace(text[i]); i++);
+			for(j=segend; j > i && MySpace(text[j-1]); j--);
+			if(i == j && segstart > start && segend == s1) break; // Nothing after the last '¬' of the line
+			if(i == j) {
+				FLUSHRULE
+				if(AppendText(&out,&len,&size,"\n",1) != OK) { r = ABORT; goto QUIT; }
+				}
+			else if(LineStartsWith(text + i,j - i,"//")) {
+				if(inrule) {
+					if(AppendText(&defer,&dlen,&dsize,text + i,j - i) != OK || AppendText(&defer,&dlen,&dsize,"\n",1) != OK) { r = ABORT; goto QUIT; }
+					}
+				else if(AppendText(&out,&len,&size,text + i,j - i) != OK || AppendText(&out,&len,&size,"\n",1) != OK) { r = ABORT; goto QUIT; }
+				}
+			else if(LineHasArrow(text + i,j - i)) {
+				FLUSHRULE
+				if(AppendText(&pend,&plen,&psize,seg,j - s0) != OK) { r = ABORT; goto QUIT; }
+				inrule = TRUE;
+				}
+			else if(inrule && LineCanContinueRule(text + i,j - i)) {
+				if(AppendText(&pend,&plen,&psize," ",1) != OK || AppendText(&pend,&plen,&psize,text + i,j - i) != OK) { r = ABORT; goto QUIT; }
+				changed = TRUE;
+				}
+			else {
+				FLUSHRULE
+				if(LineStartsWith(text + i,j - i,"DATA:") || LineStartsWith(text + i,j - i,"COMMENT:")) stopped = TRUE;
+				if(stopped) { // The rest of the text is left unchanged
+					if(AppendText(&out,&len,&size,seg,end - s0 + (end < length)) != OK) { r = ABORT; goto QUIT; }
+					break;
+					}
+				if(AppendText(&out,&len,&size,seg,segend - s0) != OK || AppendText(&out,&len,&size,"\n",1) != OK) { r = ABORT; goto QUIT; }
+				}
+			if(segend >= s1) break;
+			}
+		}
+	FLUSHRULE
+#undef FLUSHRULE
+	if(changed) {
+		if(trace_compile_grammar) BPPrintMessage(0,odInfo,"Grammar with rules joined:\n%s\n",out);
+		r = CopyStringToTextHandle(TEH[w],out);
+		}
+
+QUIT:
+	free(text); free(out); free(pend); free(defer);
+	if(r != OK) BPPrintMessage(0,odError,"=> Err. JoinRuleLines()\n");
+	return(r);
+	}
+
+
 int CompileGrammar(int verbose,t_gram* p_gram) {
 	int i,istart,igram,irul,gap,check,needsnumber,fatal,onerulefound,tracecompile,r,rep,
 		dirtymem,done,changednumber,initsection,initwas;
@@ -113,6 +266,7 @@ int CompileGrammar(int verbose,t_gram* p_gram) {
 		return(MISSED);
 		}
 	if(verbose) BPPrintMessage(0,odInfo,"Compiling grammar...\n");
+	if(JoinRuleLines(wGrammar) != OK) return(ABORT); // 2026-12-23 '¬' and rules written on several lines - by Claude
 
 	TextGetSelection(&GramSelStart,&GramSelEnd,TEH[wGrammar]);
 	startsel = GramSelStart;
