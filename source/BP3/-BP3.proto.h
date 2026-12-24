@@ -978,6 +978,7 @@ Rect TextGetViewRect(TextHandle th);
 void CreateImageFile(double);
 int EndImageFile(void);
 void remove_spaces(char*,char*);
+void trim_path(char*,char*);
 void remove_final_linefeed(char*);
 void remove_carriage_returns(char*);
 void my_sprintf(char*,const char*,...);

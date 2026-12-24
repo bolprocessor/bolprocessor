@@ -508,6 +508,26 @@ void remove_spaces(char *input, char *result) {
 	}
 
 
+void trim_path(char *input, char *result) {
+	// 2026-12-24 Copy of a path without the spaces and control characters at its ends. remove_spaces(), used before for the path of the trace
+	// file (from which "_stop", "_done", images... are named), also removed the spaces inside it and every character other than letters, digits
+	// and ( ) : _ / \ . , - so that in a folder such as "C:\Users\berna\Bol Processor\www" the console expected "_stop" and created "_done"
+	// in "C:\Users\berna\BolProcessor\www": STOP had no effect and the page waited forever. The interface uses the path as it is - by Claude
+	size_t start = 0, end;
+	if(input == NULL || result == NULL) {
+		BPPrintMessage(0,odError,"=> Error trim_path(). NULL argument\n");
+		if(result != NULL) result[0] = '\0';
+		return;
+		}
+	end = strlen(input);
+	while(start < end && (unsigned char) input[start] <= ' ') start++;
+	while(end > start && (unsigned char) input[end - 1] <= ' ') end--;
+	memmove(result,input + start,end - start);
+	result[end - start] = '\0';
+	return;
+	}
+
+
 void remove_carriage_returns(char *line) {
 	char *src = line, *dst = line;
 	if(line == NULL) {

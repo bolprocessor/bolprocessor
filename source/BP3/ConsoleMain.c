@@ -422,7 +422,7 @@ void CreateDoneFile(void) {
 	if(gOptions.outputFiles[ofiTraceFile].name != NULL) {
 	 //   BPPrintMessage(1,odInfo,"Creating 'done' file2: %s\n",gOptions.outputFiles[ofiTraceFile].name);
 		my_sprintf(Message,"%s",gOptions.outputFiles[ofiTraceFile].name);
-		remove_spaces(Message,line);
+		trim_path(Message,line);
 		thefile = str_replace(".txt","",line);
 		if(thefile != NULL) {
 			// Allocate new space for modified thefile to include "_done"
@@ -467,7 +467,7 @@ void CreateStopFile(void) {
 	BPPrintMessage(0,odInfo,"Created path to expected '_panic' file: %s\n",PanicfileName);
 	if(gOptions.outputFiles[ofiTraceFile].name != NULL) {
 		my_sprintf(Message,"%s",gOptions.outputFiles[ofiTraceFile].name);
-		remove_spaces(Message,line);
+		trim_path(Message,line);
 		thefile = str_replace(".txt","",line);
 		if(thefile != NULL) {
 			// Allocate new space for modified thefile to include "_stop"
@@ -522,7 +522,7 @@ FILE* CreateCaptureFile(FILE* oldptr) {
 	if(oldptr != NULL) return oldptr;
 	if(gOptions.outputFiles[ofiTraceFile].name != NULL) {
 		my_sprintf(Message,"%s",gOptions.outputFiles[ofiTraceFile].name);
-		remove_spaces(Message,line);
+		trim_path(Message,line);
 		thefile = str_replace(".txt","",line);
 		if(thefile != NULL) {
 			// Allocate new space for modified thefile to include "_capture"
@@ -709,7 +709,7 @@ void CreateImageFile(double time) {
 			return;
 			}
 		my_sprintf(line1,"%s",gOptions.outputFiles[ofiTraceFile].name);
-		remove_spaces(line1,line2);
+		trim_path(line1,line2);
 		thefile = str_replace(".txt","",line2);
 		}
 	if(thefile == NULL) {
