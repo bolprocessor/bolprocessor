@@ -421,19 +421,20 @@ In "production", there are three derivation modes for rules in a "subgrammar":
 • Weights can be infinite and are notated as <inf>. A rule with an infinite weight will always be included in the selected rules if its left argument is found in the work string.
 • Weights can be dynamically controlled: any rule can be given a positive or negative weight increment each time it is applied. For example, a rule with a weight of <100-30> will have successive weights of 100, 70, 40, 10 and 0 and therefore cannot be applied more than four times in the same production.
 ### Rules on several lines
-A long rule may be written on several lines.
+A long rule may be written on several lines: just break the line.
 • A line following a rule is joined to it, with a space.
 • A line containing an arrow ('->' or '<-', as in '-->', '<--', '<->') starts a new rule.
-• The glyph '¬' (used in BP2 grammars) is a line break. Written at the end of a line,
-    it says that the rule goes on in the next line.
 • These lines are never joined to the rule above them: an empty line, a '//' comment,
     a line of dashes separating subgrammars, a file name (e.g. '-se.NAME'),
     a subgrammar type (RND, ORD...), and the sections 'INIT:', 'TIMEPATTERNS:',
     'TEMPLATES:', 'DATA:', 'COMMENT:'.
 • So an empty line ends a rule.
-• Example ('-gr.Rajeev'):
-        gram#1[3] A --> sa6_ gak6_ nik5_ sa6_ ¬
+• Example:
+        gram#1[3] A --> sa6_ gak6_ nik5_ sa6_ dhak5_ nik5_ gak6_ sa6_
         nik5_ sa6___ __ __ __ __ --
+• The glyph '¬', which BP2 grammars put at the end of a continued line, is still
+    accepted as a line break, so these grammars compile unchanged (e.g. '-gr.Rajeev').
+    There is no need to write it.
 ### Programmed grammars
 See "flags"
 ### Flags
@@ -503,7 +504,15 @@ When producing an item, this rule will be applied to the rightmost occurrence of
 ### ORD [Subgrammar type]
 A "subgrammar" the rules of which should be applied in (top-down) order in "production",
     and bottom-up order in analysis (parsing).
-• Each rule is applied repeatedly until it is no longer candidate. There is no random choice.
+• At each step, the first candidate rule in the order of the subgrammar is applied.
+    There is no random choice.
+• Rules are tried again in this order before each step, so a rule applied before is
+    applied again as soon as it becomes a candidate again, for instance when a later rule
+    writes its left argument. Rules may therefore make loops.
+• As every subgrammar except "SUB1", an ORD subgrammar is applied until no rule is
+    a candidate.
+• Example: with the rules "S --> X Y", "X --> C4 Z", "Y --> D4 X", "Z --> E4" (in this
+    order), the X written by the third rule is rewritten by the second one: C4 E4 D4 C4 E4.
 ### LIN [Subgrammar type]
 A "subgrammar" using (context-sensitive) leftmost derivation in "production", and
     (context-sensitive) rightmost derivation in analysis.  See reference manual and
@@ -515,6 +524,9 @@ A "subgrammar" using (context-sensitive) substitutions.
 • This type works in "production" mode only.
 ### SUB1 [Subgrammar type]
 Similar to SUB, but substitutions are performed only once.
+• After a rule is applied, the next candidate is searched from that rule on, so an earlier
+    rule is never applied again. This is the only subgrammar that doesn't run until no rule
+    is a candidate. With the rules of the example of "ORD", SUB1 gives C4 E4 D4 X.
 • This type works in "production" mode only.
 ### POSLONG [Subgrammar type]
 A "subgrammar" in which the candidate rule is selected for the (1) leftmost and (2) longest occurrence
