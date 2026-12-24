@@ -753,6 +753,9 @@ int FindCsoundInstrument(char* line) {
 				}
 			}
 		if(j < Jinstr) return(i);
+		// 2026-12-24 A missing instrument is replaced by 1, so _ins(1) is played as asked: no warning
+		// (e.g. -cs.tryTunings, which doesn't describe instrument 1 of its orchestra "0-default.orc")
+		if(i == 1) return(1);
 		goto ERR;
 		}
 	for(j = 0; j < Jinstr; j++) {
