@@ -359,10 +359,11 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 				datamode = DisplayMode(pp_a,&ifunc,&hastabs);
 				if(!ExpandExpressions) hastabs = FALSE; // 2026-11-13 BP data output is expanded only with the "Expand expressions" setting (or the EXPAND buttons of the Data page)
 				// BPPrintMessage(1,odInfo,"@@ Display? OutputWindow = %d, datamode = %d, hastabs = %d\n",OutputWindow,datamode,hastabs);
+				SeparateItems();
 				if((r=PrintWorkString(datamode && hastabs,OutputWindow,hastabs,ifunc,pp_a)) != OK) goto QUIT;
 				// BPPrintMessage(1,odInfo,"@@@ Display? OutputWindow = %d, datamode = %d, hastabs = %d\n",OutputWindow,datamode,hastabs); $$$$
 				Print(OutputWindow,"\n");
-				if(SplitLines) Print(OutputWindow,"\n");
+				if(SplitLines && outPtr == NULL) Print(OutputWindow,"\n");
 				NumberCharsData += 20;
 				}
 			}
@@ -419,9 +420,10 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 			datamode = DisplayMode(pp_a,&ifunc,&hastabs);
 			if(!ExpandExpressions) hastabs = FALSE; // 2026-11-13 BP data output is expanded only with the "Expand expressions" setting (or the EXPAND buttons of the Data page)
 		//	BPPrintMessage(0,odInfo, "\nBol Processor score:\n");
+			SeparateItems();
 			if((r=PrintWorkString(datamode && hastabs,OutputWindow,hastabs,ifunc,pp_a)) != OK) goto QUIT;
 			Print(OutputWindow,"\n");
-			if(SplitLines) Print(OutputWindow,"\n");
+			if(SplitLines && outPtr == NULL) Print(OutputWindow,"\n");
 			DataEnd = GetTextLength(OutputWindow);
 			SetSelect(DataOrigin,DataEnd,TEH[OutputWindow]);
 			NumberCharsData += 20;
@@ -925,7 +927,7 @@ END:
 		ipos += 2L;
 		goto NEXTPOS;
 		}
-	check_and_remove_duplicate_last_line(OutFileName);
+	check_and_remove_duplicate_last_line(OutFileName,!template);
 	return(r);
 	}
 
@@ -2073,7 +2075,7 @@ int CheckItemProduced(t_gram *p_gram,int igram,tokenbyte ***pp_a,long *p_length,
 		OkShowExpand = FALSE;
 		if(template) {
 		//	BPPrintMessage(1,odInfo,"@ OutFileName = %s\n",OutFileName);
-			r = check_and_remove_duplicate_last_line(OutFileName);
+			r = check_and_remove_duplicate_last_line(OutFileName,FALSE);
 			WriteTemplate(p_gram,wData,pp_a);
 			}
 		else {
@@ -2082,9 +2084,10 @@ int CheckItemProduced(t_gram *p_gram,int igram,tokenbyte ***pp_a,long *p_length,
 				} */
 			if((result=Destroy(pp_a)) != OK) goto END;
 			(*p_length) = LengthOf(pp_a);
+			SeparateItems();
 			if((result = PrintWorkString(FALSE,OutputWindow,FALSE,ifunc,pp_a)) != OK) goto END;
 			Print(OutputWindow,"\n");
-			r = check_and_remove_duplicate_last_line(OutFileName);
+			r = check_and_remove_duplicate_last_line(OutFileName,TRUE);
 		//	if(SplitLines) Print(OutputWindow,"\n");
 			if(trace_produce_all) BPPrintMessage(1,odInfo,"???\n");
 			if(r) {
@@ -2135,7 +2138,17 @@ static void ReattachProdItemsFile(const char *filename) {
 	SetOutputDestinations(odDisplay, outPtr);
 	}
 
-int check_and_remove_duplicate_last_line(const char *filename) {
+void SeparateItems(void) {
+	// 2026-12-26 Called before writing an item to the output file (option -o): an empty line separates it from the item before,
+	// since consecutive lines of a data project belong to the same item (JoinItemLines()). Nothing before the first item nor after the last one.
+	// Without an output file, items are displayed as before, with an empty line after each if "Add lines between items" (SplitLines) is set - by Claude
+	if(outPtr == NULL) return;
+	fseek(outPtr,0L,SEEK_END); // The position is not reliable after fopen(...,"a")
+	if(ftell(outPtr) > 0L) fputc('\n',outPtr);
+	}
+
+int check_and_remove_duplicate_last_line(const char *filename,int separate) {
+	// separate: the file contains items separated by empty lines (2026-12-26), otherwise templates
 	int result = TRUE;
 	int out_ptr_ok;
 
@@ -2156,8 +2169,24 @@ int check_and_remove_duplicate_last_line(const char *filename) {
 	char *lines[1000];
 	int line_count = 0;
 	char buffer[5000];
+	int unfinished = FALSE; // 2026-12-26 A line longer than the buffer is read in several pieces, formerly written as several lines
 	while (fgets(buffer, sizeof(buffer), file) != NULL) {
+		size_t size = strlen(buffer);
+		int endofline = (size > 0 && buffer[size - 1] == '\n');
 		remove_trailing_newline(buffer);
+		if(unfinished) {
+			char *longer = realloc(lines[line_count - 1],strlen(lines[line_count - 1]) + strlen(buffer) + 1);
+			if(longer == NULL) {
+				fclose(file);
+				if(out_ptr_ok) ReattachProdItemsFile(filename);
+				return FALSE;
+				}
+			strcat(longer,buffer);
+			lines[line_count - 1] = longer;
+			unfinished = !endofline;
+			continue;
+			}
+		if(separate && buffer[0] == '\0') continue;
 		if(line_count >= 1000) {
 			fclose(file);
 			if(out_ptr_ok) ReattachProdItemsFile(filename);
@@ -2170,6 +2199,7 @@ int check_and_remove_duplicate_last_line(const char *filename) {
 			return FALSE;
 			}
 		line_count++;
+		unfinished = !endofline;
 		}
 	fclose(file);
 	int is_duplicate = 0;
@@ -2198,6 +2228,7 @@ int check_and_remove_duplicate_last_line(const char *filename) {
 			return FALSE;
 			}
 	for (int i = 0; i < line_count; i++) {
+		if(separate && i > 0) fprintf(file, "\n");
 		fprintf(file, "%s\n", lines[i]);
 		free(lines[i]);
 		}

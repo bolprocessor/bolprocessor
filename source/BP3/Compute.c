@@ -831,12 +831,13 @@ MORE:
 						}
 					hastabs = FALSE; // 2026-04-12
 					// BPPrintMessage(1,odInfo,"@@@ PrintWorkString()\n");
+					SeparateItems();
 					if((rep=PrintWorkString(datamode && hastabs,OutputWindow,hastabs,ifunc,pp_b)) != OK) {
 						BPPrintMessage(0,odError,"=> Error calling PrintWorkString(2) in Compute.c\n");
 						goto QUIT;
 						}
 					Print(OutputWindow,"\n");
-					if(SplitLines) Print(OutputWindow,"\n");
+					if(SplitLines && outPtr == NULL) Print(OutputWindow,"\n");
 					done_print = TRUE;
 					NumberCharsData += 20;
 					}
@@ -869,12 +870,13 @@ MORE:
 				//		goto QUIT;
 						}
 					hastabs = FALSE; // 2026-04-12
+					SeparateItems();
 					if((rep = PrintWorkString(datamode && hastabs,OutputWindow,hastabs,ifunc,pp_a)) != OK) {
 						BPPrintMessage(0,odError,"=> Error calling PrintWorkString(3) in Compute.c\n");
 						goto QUIT;
 						}
 					Print(OutputWindow,"\n");
-					if(SplitLines) Print(OutputWindow,"\n");
+					if(SplitLines && outPtr == NULL) Print(OutputWindow,"\n");
 					NumberCharsData += 20;
 					}
 			//	BPPrintMessage(0,odError,"@\n");  // odError to force printing if Improvize
