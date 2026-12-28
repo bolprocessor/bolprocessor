@@ -1467,16 +1467,13 @@ int DrawPianoNote(char* type,int key,int chan, Milliseconds timeon, Milliseconds
 
 static int KeyInScale(int i_scale,int key,int *p_keyclass,double *p_cents) {
 	// 2026-11-17 Find the note class of 'key' in the scale and its pitch in cents above the base key, as GetPitchWithScale() does. Return FALSE if the scale doesn't use this key - by Claude
-	int keyclass,octave,numgrades,basekey,period;
+	int keyclass,octave;
 	double ratio,interval;
 
-	numgrades = (*Scale)[i_scale].numgrades;
-	basekey = (*Scale)[i_scale].basekey;
-	period = (numgrades <= 12) ? numgrades : (*Scale)[i_scale].numnotes;
-	if(numgrades <= 12) keyclass = modulo(key - basekey,period);
-	else keyclass = (*((*Scale)[i_scale].keyclass))[modulo(key - basekey,period)];
-	octave = (int) floor(((double) key - basekey) / period);
+	keyclass = ScaleKeyClass(i_scale,key,&octave); // 2026-12-28 - fixed by Claude
 	*p_keyclass = keyclass;
+	if(keyclass < 0) return(FALSE);
+	octave -= (*Scale)[i_scale].baseoctave;
 	if(strcmp(*((*(*Scale)[i_scale].notenames)[keyclass]),"•") == 0) return(FALSE);
 	ratio = (*((*Scale)[i_scale].tuningratio))[keyclass];
 	interval = (*Scale)[i_scale].interval;
@@ -1518,8 +1515,7 @@ static void SetRollKeyPositions(int i_scale,int minkey,int maxkey) {
 
 static int ScalePeriod(int i_scale) {
 	// Number of keys in a period of the scale (e.g. 12 in an octave)
-	if((*Scale)[i_scale].numgrades <= 12) return((*Scale)[i_scale].numgrades);
-	return((*Scale)[i_scale].numnotes);
+	return((*Scale)[i_scale].keyperiod); // 2026-12-28 See ScaleKeyClass() - fixed by Claude
 	}
 
 static int ScaleMiddleKey(int i_scale) {

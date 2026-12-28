@@ -1173,6 +1173,7 @@ struct s_scale {
 	char** label;
 	char**** notenames;
 	int numgrades,numnotes,basekey,baseoctave;
+	int keyperiod; // 2026-12-28 Number of keys after which the pattern of the scale repeats, see ScaleKeyClass()
 	double basefreq,interval;
 	double** tuningratio;
 	short** deviation;

@@ -1793,6 +1793,7 @@ int SendToDriver(int kcurrentinstance, int scale, int blockkey, Milliseconds tim
 					}
 				else {
 					correction = (*(*Scale)[i_scale].deviation)[note] + (*(*Scale)[i_scale].blockkey_shift)[blockkey];
+					if(ScaleKeyClass(i_scale,note,&octave) < 0) KeyNotInScale(i_scale,note); // 2026-12-28 - by Claude
 					}
 				// With a pitch bend sensitivity of 2 semitones, the entire pitch bend range (14-bit) will correspond to ± 2 semitones.
 				// The 14-bit range is 16384 values (from 0 to 16383), with 8192 being the center (no pitch bend). Therefore, 2 semitones = 200 cents corresponds to 8192 units, and 1 cent is 8192 / 200 units
@@ -1815,20 +1816,11 @@ int SendToDriver(int kcurrentinstance, int scale, int blockkey, Milliseconds tim
 					}
 				if(TraceMicrotonality && i_scale > 0) {
 					int basekey = (*Scale)[i_scale].basekey;
-					int numgrades = (*Scale)[i_scale].numgrades;
 					int numnotes = (*Scale)[i_scale].numnotes;
 					int baseoctave = (*Scale)[i_scale].baseoctave;
 					double interval = (*Scale)[i_scale].interval;
-					if(numgrades <= 12) { 
-						i_note = 0;
-						keyclass = modulo(this_note - basekey, numgrades);
-						octave = baseoctave + floor((double) (this_note - basekey)  / numgrades);
-						}
-					else {
-						i_note = modulo(this_note - basekey, numnotes);
-						keyclass = (*((*Scale)[i_scale].keyclass))[i_note];
-						octave = baseoctave + floor((double) (this_note - basekey) / numnotes);
-						}
+					i_note = modulo(this_note - basekey, (*Scale)[i_scale].keyperiod);
+					keyclass = ScaleKeyClass(i_scale,this_note,&octave); // 2026-12-28 - fixed by Claude
 					double basekey_ratio = (*((*Scale)[i_scale].tuningratio))[0];
 					temp_note = modulo(note - basekey, 12);
 					temp_octave = baseoctave + floor((double) (note - basekey) / 12);
@@ -1838,7 +1830,7 @@ int SendToDriver(int kcurrentinstance, int scale, int blockkey, Milliseconds tim
 					frequency = frequency * basekey_ratio;
 					frequency = frequency * pow(2, ((double) correction / 1200.));
 					frequency = frequency * A4freq / 440.;
-					my_sprintf(this_key,"%s%d",*((*(*Scale)[i_scale].notenames)[keyclass]),octave);
+					PrintThisNote(i_scale,this_note,0,-1,this_key);
 					trim_digits_after_key_hash(this_key); // Remove the octave number after key#xx
 					BPPrintMessage(0,odInfo,"§ key %d: \"%s\" channel %d, scale #%d (block key %d) ",this_note,this_key,(channel+1),i_scale,blockkey);
 					if(note != this_note)
@@ -2270,21 +2262,9 @@ int PrintThisNote(int i_scale,int key,int channel,int wind,char* line) {
 		return(OK);
 		}
 
-	if(i_scale > 0) {
-		int keyclass;
-		int basekey = (*Scale)[i_scale].basekey;
-		int numgrades = (*Scale)[i_scale].numgrades;
-		int numnotes = (*Scale)[i_scale].numnotes;
-		int baseoctave = (*Scale)[i_scale].baseoctave;
-		if(numgrades <= 12) {
-			keyclass = modulo(key - basekey, numgrades);
-			octave = baseoctave + floor(((double)key - basekey) / numgrades);
-			}
-		else {
-			int i_note = modulo(key - basekey, numnotes);
-			keyclass = (*((*Scale)[i_scale].keyclass))[i_note];
-			octave = baseoctave + floor((((double)key - basekey)) / numnotes);
-			}
+	// 2026-12-28 A key not used by the scale is named in the note convention (see ScaleKeyClass()) - fixed by Claude
+	int keyclass = (i_scale > 0) ? ScaleKeyClass(i_scale,key,&octave) : -1;
+	if(keyclass >= 0) {
 		my_sprintf(line,"%s%d%s",*((*(*Scale)[i_scale].notenames)[keyclass]),octave,channelstring);
 		}	
 	else {	

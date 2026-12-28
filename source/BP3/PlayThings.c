@@ -477,6 +477,12 @@ int PlayBuffer1(tokenbyte ***pp_buff,int onlypianoroll) {
 	if(trace_play) BPPrintMessage(1,odInfo,"\n@ tmin = %ld, tmax = %ld, rtMIDI = %d\n",(long)tmin,(long)tmax,rtMIDI);
 	TimeBaseSetItemEnd(tmax,maxseq); // 2026-11-25 Vertical lines of the ticks of a time base in the graphics; 2026-11-26 dates of the phase diagram (see TimeBase.c)
 
+	// 2026-12-28 A note missing from its scale was played with the pitch of another one - fixed by Claude
+	if((result=CheckNotesInScales(kmax)) != OK) {
+		if(Improvize) result = ABORT; // An item not played isn't counted: the improvisation would never end
+		goto RELEASE;
+		}
+
 	// if(ShowGraphic) BPPrintMessage(0,odInfo, "Shall we draw graphics?\n");
 	if(Create_set) {
 		if(ErrorDuration > 0) return(MISSED);

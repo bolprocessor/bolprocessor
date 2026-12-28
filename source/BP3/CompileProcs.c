@@ -1437,15 +1437,20 @@ BADKTEMPO:
 					numgrades = (*Scale)[i_scale].numgrades;
 					numnotes = (*Scale)[i_scale].numnotes;
 					basekey = (*Scale)[i_scale].basekey;
-					int baseoctave = (*Scale)[i_scale].baseoctave;
 					strcpy(LastSeen_scale,line);
 					if(TraceMicrotonality)
 						BPPrintMessage(0,odInfo,"Recording the note names of scale %d '%s' with %d grades and base key = %d\n",i_scale,line,numgrades,basekey);
 					j_scale = i_scale + 3;
 					for(key = 0; key < MAXKEY; key++) {
-						this_key = modulo(key - basekey, numnotes);
-						int keyclass = (*((*Scale)[i_scale].keyclass))[this_key];
-						octave = baseoctave + floor((((double)key - basekey)) / numnotes);
+						// 2026-12-28 The key of each grade, as when playing (see ScaleKeyClass()). A key not used by the scale, or a grade without name, has no name - fixed by Claude
+						int keyclass = ScaleKeyClass(i_scale,key,&octave);
+						if(keyclass < 0 || (*((*Scale)[i_scale].notenames))[keyclass] == NULL || strcmp(*((*((*Scale)[i_scale].notenames))[keyclass]),"•") == 0) {
+							Message[0] = '\0';
+							MystrcpyStringToTable(p_NoteName[j_scale],key,Message);
+							MystrcpyStringToTable(p_AltNoteName[j_scale],key,Message);
+							(*(p_NoteLength[j_scale]))[key] = (*(p_AltNoteLength[j_scale]))[key] = 0;
+							continue;
+							}
 						if(trace_scale) 
 							BPPrintMessage(0,odInfo,"key = %d, keyclass = %d, octave = %d keyclass = %d\n",key,keyclass,octave,keyclass);
 						switch(octave) {

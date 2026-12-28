@@ -107,7 +107,8 @@ int ExportKBM(int i_scale,char* scale_path,char* label) {
 	fprintf(fout,"! Size of map. The pattern repeats every so many keys:\n");
 	numgrades = (*Scale)[i_scale].numgrades;
 	// 2026-11-19 As in PrintThisNote(), consecutive keys play consecutive grades in a scale of up to 12 grades, and consecutive named grades otherwise, so that the pattern repeats every 'numnotes' keys. Before, 'keyclass' was read beyond the named notes - fixed by Claude
-	int period = (numgrades <= 12) ? numgrades : (*Scale)[i_scale].numnotes;
+	// 2026-12-28 Up to 12 grades: the key numbers of the scale, 'x' for a key it doesn't use (see ScaleKeyClass()) - fixed by Claude
+	int octave, period = (*Scale)[i_scale].keyperiod;
 	fprintf(fout,"%d\n",period);
 	fprintf(fout,"! First MIDI note number to retune:\n0\n");
 	fprintf(fout,"! Last MIDI note number to retune:\n127\n");
@@ -117,13 +118,137 @@ int ExportKBM(int i_scale,char* scale_path,char* label) {
 	fprintf(fout,"! Scale degree to consider as formal octave:\n%d\n",numgrades);
 	fprintf(fout,"! Mapping\n");
 	for(i_note = 0; i_note < period; i_note++) {
-		if(numgrades <= 12) keyclass = i_note;
-		else keyclass = (*((*Scale)[i_scale].keyclass))[i_note];
-		fprintf(fout,"%d",keyclass);
+		keyclass = ScaleKeyClass(i_scale,(*Scale)[i_scale].basekey + i_note,&octave);
+		if(keyclass < 0) fprintf(fout,"x");
+		else fprintf(fout,"%d",keyclass);
 		fprintf(fout,"\n");
 		}
 	my_fclose(fout);
 	return(OK);
+	}
+
+// 2026-12-28 Keys of the grades of a scale. The key numbers of the resource were read and never used: in a scale of up to 12 grades, consecutive keys
+// played consecutive grades. In "todi_aak_2" (sa rek gak ma# pa dhak ni, keys 0 1 3 6 7 8 11), 'ga2' found in the note convention gave 'rek1' without any message,
+// and 'dhak3' written before the scale was declared gave 'ma#3'. Now a grade is played by its key number, so that a name has the same key in the scale
+// and in the note convention, and a note missing from the scale is an error (see CheckNotesInScales()) - fixed by Claude
+
+static int ConventionKeys(int i_scale) {
+	// If all notes of the scale are named in the same note convention, in rising order, copy their keys to 'keys', the first one being the base key - by Claude
+	int convention,i,pitchclass,first,key,previous,numgrades;
+	char *name,*note,*altnote;
+
+	numgrades = (*Scale)[i_scale].numgrades;
+	for(convention = ENGLISH; convention <= INDIAN; convention++) {
+		first = previous = -1;
+		for(i = 0; i < numgrades; i++) {
+			if((*((*Scale)[i_scale].notenames))[i] == NULL) return(FALSE);
+			name = *((*((*Scale)[i_scale].notenames))[i]);
+			for(pitchclass = 0; pitchclass < 12; pitchclass++) {
+				switch(convention) {
+					case ENGLISH: note = Englishnote[pitchclass]; altnote = AltEnglishnote[pitchclass]; break;
+					case FRENCH: note = Frenchnote[pitchclass]; altnote = AltFrenchnote[pitchclass]; break;
+					default: note = Indiannote[pitchclass]; altnote = AltIndiannote[pitchclass]; break;
+					}
+				if(strcmp(name,note) == 0 || strcmp(name,altnote) == 0) break;
+				}
+			if(pitchclass >= 12) break;
+			if(first < 0) first = pitchclass;
+			key = modulo(pitchclass - first,12);
+			if(key <= previous) break;
+			(*((*Scale)[i_scale].keys))[i] = previous = key;
+			}
+		if(i >= numgrades) {
+			(*((*Scale)[i_scale].keys))[numgrades] = 12;
+			return(TRUE);
+			}
+		}
+	return(FALSE);
+	}
+
+static void SetScaleKeys(int i_scale) {
+	// Check the key numbers of the scale and set its period - by Claude
+	int i,numgrades,ok;
+
+	numgrades = (*Scale)[i_scale].numgrades;
+	if(numgrades > 12) { // Consecutive keys play the named grades
+		(*Scale)[i_scale].keyperiod = (*Scale)[i_scale].numnotes;
+		return;
+		}
+	ok = ((*((*Scale)[i_scale].keys))[0] == 0);
+	for(i = 1; ok && i <= numgrades; i++) {
+		if((*((*Scale)[i_scale].keys))[i] <= (*((*Scale)[i_scale].keys))[i-1]) ok = FALSE;
+		}
+	if(ok && (*((*Scale)[i_scale].keys))[numgrades] >= MAXKEY) ok = FALSE;
+	if(!ok && !ConventionKeys(i_scale)) { // Consecutive keys play consecutive grades
+		for(i = 0; i <= numgrades; i++) (*((*Scale)[i_scale].keys))[i] = i;
+		}
+	(*Scale)[i_scale].keyperiod = (*((*Scale)[i_scale].keys))[numgrades];
+	}
+
+int ScaleKeyClass(int i_scale,int key,int *p_octave) {
+	// Return the grade of the scale played by 'key', and its octave, or -1 if the scale doesn't use this key - by Claude
+	int i,basekey,period,position;
+
+	basekey = (*Scale)[i_scale].basekey;
+	period = (*Scale)[i_scale].keyperiod;
+	position = modulo(key - basekey,period);
+	*p_octave = (*Scale)[i_scale].baseoctave + (int) floor(((double) key - basekey) / period);
+	if((*Scale)[i_scale].numgrades > 12) return((*((*Scale)[i_scale].keyclass))[position]);
+	for(i = 0; i < (*Scale)[i_scale].numgrades; i++)
+		if((*((*Scale)[i_scale].keys))[i] == position) return(i);
+	return(-1);
+	}
+
+void KeyNotInScale(int i_scale,int key) {
+	// Keys of sound-objects or mapped keys, not checked by CheckNotesInScales(): played with their equal-tempered pitch - by Claude
+	static int told = 0,lastkey = -1,lastscale = -1;
+	char this_key[100];
+
+	if(told >= 5 || (key == lastkey && i_scale == lastscale)) return;
+	lastkey = key; lastscale = i_scale; told++;
+	PrintThisNote(0,key,0,-1,this_key);
+	BPPrintMessage(0,odWarning,"=> Key #%d (« %s ») does not exist in _scale(%s): its equal-tempered pitch is played\n",key,this_key,*((*Scale)[i_scale].label));
+	if(told == 5) BPPrintMessage(0,odInfo,"(Maybe more similar cases)\n");
+	}
+
+int CheckNotesInScales(long kmax) {
+	// Before an item is played, check that its simple notes exist in the scale given by _scale(). Each missing note is reported once. Return MISSED if a note is missing - by Claude
+	int i,j,key,i_scale,octave,n,result;
+	long k;
+	char told[MAXKEY],this_key[100],**ptr;
+	int toldscale = 0;
+
+	if(Scale == NULL || NumberScales < 1) return(OK);
+	result = OK; n = 0;
+	for(k = 2; k <= kmax; k++) {
+		j = (*p_Instance)[k].object;
+		if(j < 0) j = -j;
+		if(j < 16384) continue;
+		i_scale = FindScale((*p_Instance)[k].scale);
+		if(i_scale < 1 || i_scale > NumberScales) continue;
+		if((*Scale)[i_scale].numgrades > 12 || (*Scale)[i_scale].keyperiod <= (*Scale)[i_scale].numgrades) continue; // All keys are used
+		if((*p_Instance)[k].mapmode != OFF) continue; // See KeyNotInScale()
+		key = GoodKey(j);
+		if((*p_Instance)[k].transposefirst) TransposeKey(&key,(*p_Instance)[k].transposition);
+		key = ExpandKey(key,(*p_Instance)[k].xpandkey,(*p_Instance)[k].xpandval);
+		if(!(*p_Instance)[k].transposefirst) TransposeKey(&key,(*p_Instance)[k].transposition);
+		if(key < 0 || key >= MAXKEY) continue; // Reported by TransposeAndExpand()
+		if(ScaleKeyClass(i_scale,key,&octave) >= 0) continue;
+		result = MISSED;
+		if(i_scale != toldscale) {
+			for(i = 0; i < MAXKEY; i++) told[i] = FALSE;
+			toldscale = i_scale;
+			}
+		if(told[key]) continue;
+		told[key] = TRUE;
+		if(++n > 10) continue;
+		PrintThisNote(0,key,0,-1,this_key);
+		BPPrintMessage(0,odError,"=> Note « %s » does not exist in _scale(%s), whose notes are:",this_key,*((*Scale)[i_scale].label));
+		for(i = 0; i < (*Scale)[i_scale].numgrades; i++)
+			if((ptr = (*((*Scale)[i_scale].notenames))[i]) != NULL) BPPrintMessage(0,odError," %s",*ptr);
+		BPPrintMessage(0,odError,"\n");
+		}
+	return(result);
 	}
 
 // note 1
@@ -172,6 +297,7 @@ int CreateMicrotonalScale(char* line, char* name, char* note_names, char* key_nu
 					for(i = 0; i <= numgrades; i++) (*((*Scale)[NumberScales].notenames))[i] = NULL; // 2026-11-19 GiveSpace() doesn't clear memory, and ExportSCL() checks missing names
 					(*Scale)[NumberScales].keys = (int**) GiveSpace((Size)((numgrades + 1) * sizeof(int)));
 					(*Scale)[NumberScales].keyclass = (int**) GiveSpace((Size)((numgrades + 1) * sizeof(int)));
+					for(i = 0; i <= numgrades; i++) (*((*Scale)[NumberScales].keys))[i] = -1; // 2026-12-28 Missing key numbers, see SetScaleKeys()
 					for(i = 0; i <= numgrades; i++) num[i] = den[i] = 0;
 					break;
 				case 6: (*Scale)[NumberScales].interval = interval = strtod(curr_arg,NULL); break;
@@ -183,9 +309,9 @@ int CreateMicrotonalScale(char* line, char* name, char* note_names, char* key_nu
 						j = i_note = 0; key_number_string[0] = '\0';
 						for(i = 1; i < strlen(key_numbers); i++) {
 							c = key_numbers[i];
-							if(c == 'k') break;
 							if(c != ' ' && c != 'k') key_number_string[j++] = c;
-							else {
+							else if(j > 0) { // 2026-12-28 The last number, before 'k', was not stored - fixed by Claude
+								if(i_note > numgrades) break;
 								key_number_string[j] = '\0';
 								key = atoi(key_number_string);
 								if(key >= basekey) key = key - basekey;
@@ -194,11 +320,8 @@ int CreateMicrotonalScale(char* line, char* name, char* note_names, char* key_nu
 									BPPrintMessage(0,odInfo,"Creating i_note = %d key = %d\n",i_note,key);
 								j = 0; i_note++;
 								}
+							if(c == 'k') break;
 							}
-						}
-					else {
-						for(i_note = 0; i_note < numgrades; i_note++)
-							(*((*Scale)[NumberScales].keys))[i_note] = i_note;
 						}
 					j = i_note = j_note  = numnotes = 0;
 					if(TraceMicrotonality) 
@@ -328,15 +451,12 @@ int CreateMicrotonalScale(char* line, char* name, char* note_names, char* key_nu
 	// Fill the table of cent corrections that will be used for MIDI microtonality
 	
 	int check_corrections = FALSE;
+	SetScaleKeys(i_scale);
 	for(key = 0; key < MAXKEY; key++) {
-		if(numgrades <= 12) {
-			keyclass = modulo(key - basekey, numgrades);
-			octave = baseoctave + floor(((double)key - basekey) / numgrades);
-			}
-		else {
-			i_note = modulo(key - basekey, numnotes);
-			keyclass = (*((*Scale)[i_scale].keyclass))[i_note];
-			octave = baseoctave + floor((((double)key - basekey)) / numnotes);
+		keyclass = ScaleKeyClass(i_scale,key,&octave);
+		if(keyclass < 0) { // Not used by the scale
+			(*(*Scale)[i_scale].deviation)[key] = (*(*Scale)[i_scale].blockkey_shift)[key] = 0;
+			continue;
 			}
 		strcpy(name,*((*(*Scale)[i_scale].notenames)[keyclass]));
 		temp_note = modulo(key - basekey, 12);
@@ -397,15 +517,8 @@ double GetPitchWithScale(int i_scale, int kcurrentinstance, int key, double cent
 		BPPrintMessage(0,odInfo,"👉 Custom scale \"%s\" (and maybe more scales) used for microtonality\n",Message);
 		ToldAboutScale = TRUE;
 		}
-	if(numgrades <= 12) {
-		keyclass = modulo(key - basekey, numgrades);
-		octave = baseoctave + floor(((double)key - basekey) / numgrades);
-		}
-	else {
-		i_note = modulo(key - basekey, numnotes);
-		keyclass = (*((*Scale)[i_scale].keyclass))[i_note];
-		octave = baseoctave + floor((((double)key - basekey)) / numnotes);
-		}
+	keyclass = ScaleKeyClass(i_scale,key,&octave);
+	if(keyclass < 0) KeyNotInScale(i_scale,key); // Its deviation is 0
 	temp_note = modulo(key - basekey, 12);
 	temp_octave = baseoctave + floor((double) (key - basekey) / 12);
 	frequency = (*Scale)[i_scale].basefreq * pow(2,((double)temp_note/12)) * pow(2,temp_octave - baseoctave);
@@ -422,7 +535,7 @@ double GetPitchWithScale(int i_scale, int kcurrentinstance, int key, double cent
 	int correction = (*(*Scale)[i_scale].deviation)[key] + (*(*Scale)[i_scale].blockkey_shift)[blockkey];
 	frequency = frequency * pow(2.,((double) correction / 1200.));
 
-	my_sprintf(this_key,"%s%d",*((*(*Scale)[i_scale].notenames)[keyclass]),octave);
+	PrintThisNote(i_scale,key,0,-1,this_key);
 	trim_digits_after_key_hash(this_key); // Remove the octave number after key#xx
 
 	if(TraceMicrotonality) {
