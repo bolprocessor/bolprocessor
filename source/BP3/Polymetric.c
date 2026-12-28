@@ -1357,6 +1357,7 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 				newh = newg = TRUE;
 				xp = speed * ((*p_pgap)[a]);
 				xq = (*p_qgap)[a] * (scaling);
+				ReduceTerms(&xp,&xq); // 2026-12-28 The fraction is reduced before its terms are compared with their limit (1000, see FIXTEMP): under _tempo(38/15) a rest of 1 beat was 1444/1444, which was rounded - by Claude
 				if(xp > (double) ULONG_MAX || xq > (double) ULONG_MAX)  {
 					if(MakeRatio((double) ULONG_MAX,(xq/xp),&xq,&xp) != OK) {
 						result = ABORT; goto SORTIR;
@@ -1765,7 +1766,7 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 	int trace_und = 0;
 
 	for(a=0; a < k; a++) {	// Calculate undetermined rests
-		// The reverse process is implemented on data.php
+		// The reverse process is implemented on data.php: minimise_item(), whose undetermined_rest() applies the same rule
 		if((*p_vargap)[a] > 0) {
 			restart = TRUE;
 			Substract(pmax,qmax,(*p_p)[a],(*p_q)[a],&xp,&xq,&sign,&overflow);
@@ -1783,25 +1784,37 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 					result = MISSED; goto SORTIR;
 					}
 				else {
-					gcd = GCD((*p_p)[a],(double)(*p_vargap)[a]);
+					// 2026-12-28 The field is longer than the reference field: the rests extend it. Durations are now relative to the tempo of the
+					// expression (oldspeed/oldscaling), and pmax/qmax are left unchanged. Since the result is truncated to the common unit (lcm), it depended on the
+					// tempo set before the expression (rests of 1/2 beat in {A4 F4 G4, _rest C4 D4 _rest E4}, but 2/3 after _tempo(4/3)) and on the units of the fields
+					// placed before (rests of 2/3 instead of 1 in the last field of {C4 D4 E4, A4 B4 F4 _rest G4 _rest A4 _rest, C5 _rest D5 _rest E5 _rest}).
+					// The same rule is in undetermined_rest() of data.php: change both together - by Claude
+					double tup = oldspeed, tdown = oldscaling; // Two integers, except after the markers '**' and '\\' (terms below 1)
+					if(tup > 0. && tup < 1.) { tdown = tdown / tup; tup = 1.; }
+					if(tdown > 0. && tdown < 1.) { tup = tup / tdown; tdown = 1.; }
+					tup = floor(tup + 0.5); tdown = floor(tdown + 0.5);
+					if(tup < 1. || tdown < 1.) tup = tdown = 1.;
+					double pfield = (*p_p)[a] * tup, qfield = (*p_q)[a] * tdown;
+					double pref = pmax * tup, qref = qmax * tdown;
+					ReduceTerms(&pfield,&qfield);
+					ReduceTerms(&pref,&qref);
+					gcd = GCD(pfield,(double)(*p_vargap)[a]);
 					if(gcd < 1L) gcd = 1L;
-					(*p_p)[a] = (*p_p)[a] / gcd;
-					(*p_q)[a] = ((*p_q)[a] * (*p_vargap)[a]) / gcd;
-					if((lcm=LCM(qmax,(*p_q)[a],&overflow)) < 1.) {
+					pfield = pfield / gcd;
+					qfield = (qfield * (*p_vargap)[a]) / gcd;
+					if((lcm=LCM(qref,qfield,&overflow)) < 1.) {
 						BPPrintMessage(0,odError,"Unexpected overflow in polymetric formula (case 2). You should send this item to the designers...");
 						result = ABORT; goto SORTIR;
 						}
-					if(overflow) TellComplex();			
-					pmax = pmax * (lcm / qmax);
-					qmax = lcm;
-					(*p_p)[a] = (*p_p)[a] * (lcm / (*p_q)[a]);	
-					x = modf(((*p_p)[a] / pmax),&mgap);
-					double y = ((mgap + 1.) * pmax - (*p_p)[a]) / (*p_vargap)[a]; // 2025-12-13
-					(*p_pgap)[a] = (double)(long) y;
-			//		(*p_pgap)[a] = (mgap * pmax - (*p_p)[a]) / (*p_vargap)[a];
-					double thepgap = (*p_pgap)[a];
+					if(overflow) TellComplex();
+					pref = pref * (lcm / qref);
+					pfield = pfield * (lcm / qfield);
+					x = modf((pfield / pref),&mgap);
+					(*p_pgap)[a] = floor(((mgap + 1.) * pref - pfield) / (*p_vargap)[a]); // 2025-12-13
 					if((*p_pgap)[a] < 1.) (*p_pgap)[a] = 1.; // Added 2025-13-06 reject null durations
-					(*p_qgap)[a] = lcm;
+					(*p_pgap)[a] = (*p_pgap)[a] * tdown; // Back to absolute durations
+					(*p_qgap)[a] = lcm * tup;
+					ReduceTerms(&((*p_pgap)[a]),&((*p_qgap)[a]));
 					if(trace_und) BPPrintMessage(0,odInfo,"case 1, a = %d, lcm = %.1f, gcd = %ld, pmax = %.1f, qmax = %.1f, mgap = %.1f, (*p_p)[a] = %.1f, (*p_q)[a] = %.1f, (*p_pgap)[a] = %.1f, (*p_qgap)[a] = %.1f, (*p_vargap)[a] = %ld\n",a,lcm,gcd,pmax,qmax,mgap,(*p_p)[a],(*p_q)[a],(*p_pgap)[a],(*p_qgap)[a],(long)(*p_vargap)[a]);
 					}
 				}
