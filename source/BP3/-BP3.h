@@ -37,7 +37,7 @@
 #ifndef _H_BP3
 #define _H_BP3
 
-#define SHORT_VERSION "3.8.3"
+#define SHORT_VERSION "3.8.4"
 #define IDSTRING ( "Version " SHORT_VERSION " (" __DATE__ " - " __TIME__ ")")
 #define MAXVERSION 31
 
@@ -692,6 +692,7 @@ enum {
 #define wCsoundTables 37
 #define wTonality 38
 #define wSuperColliderResources 39	// 2026-11-20 "-sc" files: same format as "-cs" files, read into the same variables
+#define LIGHTS_PREFIX "-li."	// 2026-12-29 "-li.NAME" on top of a grammar or data names the file describing lights and their cues (option -li, DMX.c): the line is skipped - by Claude
 #define PYTHON_PREFIX "-py."	// 2026-11-24 "-py.NAME" on top of a grammar or data names the Python program "NAME.py" receiving real-time OSC (osc_resources), used by the interface only: the console skips the line - by Claude
 // #define wMIDIorchestra 38
 

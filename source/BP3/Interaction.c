@@ -263,6 +263,9 @@ int ApplyInteraction(void) {
 		if(r == MISSED)
 		// 2026-12-17 "Volume V1 = D1 dB, V2 = D2 dB controller #C channel M" (or "Reverb ..."): range of a controller of instruments, spaces ignored
 			r = InstrumentRangeLine(*p_line,verbose);
+		if(r == MISSED)
+		// 2026-12-29 "IN Light sides = controller #48 channel 1", "IN Blackout = pad 56 channel 1", "IN Cue flash = pad 57 channel 1" (DMX.c)
+			r = DMXControlLine(p_keyon,*p_line,verbose);
 		if(r == ABORT) {
 			InteractionCurrentLine = NULL;
 			ignored++;
@@ -299,6 +302,7 @@ int ApplyInteraction(void) {
 		if(verbose && TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Interaction: %s\n",*p_line);
 		}
 	r = OK;
+	DMXControlsApplied(); // 2026-12-29 Faders and pads of the lights (DMX.c)
 	ControllerValuesApplied(); // 2026-12-17 K parameters get the last value of their controller, since the compilation resets them (PadGroups.c)
 	if(verbose) FadersRequest(); // 2026-12-17 Positions of the faders of the controller (APC mini mk2), before the lights of the pads (PadGroups.c)
 	PadGroupsApplied(); // 2026-12-17 Parameters and lights of the groups of pads

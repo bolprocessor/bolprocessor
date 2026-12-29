@@ -990,6 +990,20 @@ static int CsRTSendDue(void) {
 	}
 
 
+int CsRTClock(UInt64* p_origin) {
+	// 2026-12-29 Clock time of date 0 of the score, for the lights (DMX.c). FALSE if the performance has not started or is over
+	if(!CsRTPlaying()) return FALSE;
+	*p_origin = CsRTOrigin;
+	return TRUE;
+	}
+
+void CsRTExtend(double end) {
+	// 2026-12-29 The performance lasts at least until 'end' (seconds), e.g. the end of a cue of the lights
+	if(end > CsRTLastEnd) CsRTLastEnd = end;
+	return;
+	}
+
+
 // note 11
 static void CsRTStopAll(void) {
 	// Turn off the notes of the instruments used, including the ones sent and not yet started (turnoff3).
@@ -1055,13 +1069,13 @@ int CsRTFlush(int wait) {
 	if(!CsRTOn()) return OK;
 	// note 8
 	if(!CsRTStarted) {
-		if(CsRTQueueSize == 0L) return OK;
+		if(CsRTQueueSize == 0L && !DMXPending()) return OK; // 2026-12-29 An item may contain only lights
 		CsRTOrigin = getClockTime() + (UInt64)(CSRT_LATENCY * 1000000.);
 		CsRTStartClock = getClockTime();
 		CsRTFirstSent = -1.; CsRTShifted = 0.; CsRTLateLines = 0L;
-		if(CsRTQueue[0].time < 0.) CsRTOrigin += (UInt64)(-CsRTQueue[0].time * 1000000.);
+		if(CsRTQueueSize > 0L && CsRTQueue[0].time < 0.) CsRTOrigin += (UInt64)(-CsRTQueue[0].time * 1000000.);
 		CsRTStarted = TRUE;
-		CsRTDumpDate = (CsRTQueue[0].time < 0.) ? CsRTQueue[0].time : 0.;
+		CsRTDumpDate = (CsRTQueueSize > 0L && CsRTQueue[0].time < 0.) ? CsRTQueue[0].time : 0.;
 		if(SuperColliderRT) {
 			SCRTCalibrate();
 			SCRTStartGroup();
@@ -1109,7 +1123,7 @@ int CsRTFlush(int wait) {
 			}
 		if((result = CsRTSendDue()) != OK) return result;
 		CsRTSendMidiDue(wait && CsRTQueueSize == 0L); // note 22
-		if(!wait || (CsRTQueueSize == 0L && CsRTMidiSize == 0L && OSCCsoundQueueSize == 0L)) break;
+		if(!wait || (CsRTQueueSize == 0L && CsRTMidiSize == 0L && OSCCsoundQueueSize == 0L && !DMXPending())) break;
 		CsRTSleep(OSCRT ? 1L : 2L); // Real-time OSC sends events at their dates: they are checked more often
 		}
 	if(CsRTDump != NULL) fflush(CsRTDump); // The items already produced are kept if the console is stopped by a time limit
@@ -1184,6 +1198,7 @@ void CsRTPanic(void) {
 	for(i = 0; i < OSCCsoundQueueSize; i++) CsRTFreeEvent(&OSCCsoundQueue[i]);
 	OSCCsoundQueueSize = 0L;
 	CsRTMidiSize = 0L;
+	DMXCancel(); // 2026-12-29 Lights
 	CsRTStopAll();
 	return;
 	}
@@ -1427,6 +1442,7 @@ static void CsRTDumpMidiUntil(double date) {
 	// Option --rt-dump: write the queued MIDI events (ticks of the time base) dated at or before 'date', or all of them if 'date' < 0
 	long sent;
 	if(CsRTDump == NULL) return;
+	DMXDumpUntil(CsRTDump,date); // 2026-12-29 Lights
 	for(sent = 0L; sent < CsRTMidiSize; sent++) {
 		if(date >= 0. && CsRTMidiQueue[sent].time > date + 0.0005) break;
 		if(CsRTMidiQueue[sent].instance == PAD_LIGHT_INSTANCE) // 2026-12-17 Light of a pad (PadGroups.c)

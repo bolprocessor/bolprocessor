@@ -114,6 +114,17 @@ int PadGroupsNumber(void) {
 	return(NumberPadGroups);
 	}
 
+// 2026-12-29 Pads acting on the lights of the stage ("IN Blackout = pad ...", "IN Cue X = pad ...", see DMX.c): they are lit as the
+// pads of the groups, dim, solid while their cue is playing, or blinking during a blackout. DMXPad() gives their states.
+#define MAXLIGHTPADS 128
+static int LightPadSent[MAXLIGHTPADS];		// brightness channel last sent, plus 1 (0 if none)
+static int LightPadKey[MAXLIGHTPADS], LightPadColour[MAXLIGHTPADS];
+
+static int NoPads(void) {
+	int key,colour,state;
+	return(NumberPadGroups == 0 && !DMXPad(0,&key,&colour,&state));
+	}
+
 // ---------------------------- Reading the line ----------------------------
 
 static const char* PadSkipSpaces(const char* p) {
@@ -311,9 +322,9 @@ static void PadLightsResolve(void) {
 				// 2026-12-18 An output becomes "lights only" (no music) only if the interaction file has groups of pads:
 				// otherwise a device used as input and output (e.g. a piano) lost the music as soon as a controller was assigned
 				ControllerOutput[i] = TRUE;
-				if(NumberPadGroups > 0) PadLightOutput[i] = TRUE;
+				if(!NoPads()) PadLightOutput[i] = TRUE;
 				NumberLightOutputs++;
-				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 %s sent to MIDI output « %s »\n",(NumberPadGroups > 0) ? "Lights of the pads and requests to the controller" : "Requests to the controller",MIDIoutputname[i]);
+				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 %s sent to MIDI output « %s »\n",!NoPads() ? "Lights of the pads and requests to the controller" : "Requests to the controller",MIDIoutputname[i]);
 				break;
 				}
 			}
@@ -324,7 +335,7 @@ static void PadLightsResolve(void) {
 static int PadLightsPossible(void) {
 	// TRUE if lights can be sent to MIDI outputs of the controller, or by OSC (2026-12-20)
 	int osc;
-	if(NumberPadGroups == 0) return(FALSE);
+	if(NoPads()) return(FALSE);
 	osc = OSCInputOn();
 	if(!rtMIDI) return(osc);
 	PadLightsResolve();
@@ -395,16 +406,34 @@ static void PadLightAt(int key,int behaviour,int colour,Milliseconds date) {
 	return;
 	}
 
+static void LightPadsPoll(void) {
+	int i,key,colour,state;
+	for(i = 0; i < MAXLIGHTPADS && DMXPad(i,&key,&colour,&state); i++) {
+		state = (state == 1) ? PADLIGHTDIM : (state == 2) ? PADLIGHTSOLID : PADLIGHTBLINK;
+		if(LightPadSent[i] == state + 1 && LightPadKey[i] == key && LightPadColour[i] == colour) continue;
+		LightPadSent[i] = state + 1;
+		LightPadKey[i] = key;
+		LightPadColour[i] = colour;
+		if(!PadLightsPossible()) continue;
+		PadLightNow(key,state,colour);
+		LightsSent = TRUE;
+		}
+	return;
+	}
+
 // Called by stop() (main thread): lights of the groups whose choice changed
 int PadGroupsPoll(void) {
 	int i,j;
-	if(NumberPadGroups == 0) return(OK);
+	if(NoPads()) return(OK);
 	if(OSCInputLightsRefresh()) {
 		// 2026-12-20 A new program sent OSC input (e.g. TouchOSC started after the performance): it gets all the lights
 		for(j = 0; j < NumberPadGroups; j++)
 			for(i = 0; i < Group[j].n; i++)
 				if(Group[j].sent[i] >= 0) PadLightToOSC(Group[j].sent[i],Group[j].key[i],Group[j].colour);
+		for(i = 0; i < MAXLIGHTPADS; i++)
+			if(LightPadSent[i] > 0) PadLightToOSC(LightPadSent[i] - 1,LightPadKey[i],LightPadColour[i]);
 		}
+	LightPadsPoll();
 	for(j = 0; j < NumberPadGroups; j++) {
 		if(!Group[j].dirty) continue;
 		if(!PadLightsPossible()) {
@@ -505,7 +534,7 @@ int PadGroupsStartItem(Milliseconds t0) {
 int PadGroupsEnd(void) {
 	int i,j;
 	// Called after OSCInputClose(): the lights sent by OSC were turned off by PadGroupsEndOSC()
-	if(!LightsSent || !rtMIDI || NumberPadGroups == 0) return(OK);
+	if(!LightsSent || !rtMIDI || NoPads()) return(OK);
 	PadLightsResolve();
 	if(NumberLightOutputs == 0) {
 		LightsSent = FALSE;
@@ -516,6 +545,10 @@ int PadGroupsEnd(void) {
 			PadLightNow(Group[j].key[i],0,0);
 			Group[j].sent[i] = -1;
 			}
+	for(i = 0; i < MAXLIGHTPADS; i++) if(LightPadSent[i] > 0) {
+		PadLightNow(LightPadKey[i],0,0);
+		LightPadSent[i] = 0;
+		}
 	LightsSent = FALSE;
 	return(OK);
 	}
@@ -526,6 +559,7 @@ int PadGroupsEndOSC(void) {
 	if(!LightsSent || !OSCInputOn()) return(OK);
 	for(j = 0; j < NumberPadGroups; j++)
 		for(i = 0; i < Group[j].n; i++) PadLightToOSC(0,Group[j].key[i],0);
+	for(i = 0; i < MAXLIGHTPADS; i++) if(LightPadSent[i] > 0) PadLightToOSC(0,LightPadKey[i],0);
 	return(OK);
 	}
 
@@ -584,7 +618,7 @@ int ControllerValuesApplied(void) {
 
 static int InteractionUsesControllers(void) {
 	int k;
-	if(CsRTGainsAssigned() || SpeedChan > 0) return(TRUE);
+	if(CsRTGainsAssigned() || DMXFadersAssigned() || SpeedChan > 0) return(TRUE);
 	for(k = 1; k < MAXPARAMCTRL; k++) if(ParamChan[k] != -1 && ParamControl[k] >= 0) return(TRUE);
 	return(FALSE);
 	}

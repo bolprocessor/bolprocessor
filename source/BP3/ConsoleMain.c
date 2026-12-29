@@ -369,6 +369,7 @@ CLEANUP:
 			if(MIDIflush(FALSE,FALSE) != OK) break;  // Process MIDI events
 			if((result = WaitNextMIDIevent(10L)) != OK) break; // Sleep until the next event, at most 10 milliseconds
 			}
+		DMXClose(); // 2026-12-29 End of the lights, while the MIDI system is running
 		WaitABit(100); // Sleep for 100 milliseconds
 		if(!MIDIcapture) {
 			BPPrintMessage(0,odInfo,"Duration = %.3f seconds\n",(double)LastTime/1000.); // Date of the last MIDI event
@@ -384,6 +385,7 @@ CLEANUP:
 		closeMIDISystem();
 		WaitABit(100); // 100 milliseconds
 		}
+	DMXClose(); // 2026-12-29 Lights (DMX.c), if not done above
 	CloseOutputDestination(odDisplay, &gOptions, ofiProdItems);
 	CloseOutputDestination(odTrace, &gOptions, ofiTraceFile);
 	if(WeightsFileExists) CloseOutputDestination(odWeights, &gOptions, ofiWeightsFile);
@@ -588,6 +590,7 @@ int stop(int now,char* where) {
 	FILE * ptr;
 	int r;
 	if(Panic || EmergencyExit) return ABORT;
+	DMXPoll(); // 2026-12-29 Clock of the lights (DMX.c)
 	PadGroupsPoll(); // 2026-12-17 Lights of the pads pressed (PadGroups.c)
 	if((r = OnKeyExecute()) != OK) return r; // 2026-12-04 Instructions of "IN On NOTE channel C do INSTRUCTION" for the keys received (Interaction.c)
 	if(MIDIQuitRequested) {
@@ -663,6 +666,7 @@ int stop(int now,char* where) {
 			Improvize = PlayAllChunks = FALSE;
 			BPPrintMessage(0,odError,"👉 Found 'panic' file: %s\n",PanicfileName);
 			my_fclose(ptr);
+			DMXBlackout = TRUE; // 2026-12-29 Lights off at once
 			Panic = EmergencyExit = TRUE;
 			my_fclose(CapturePtr);
 			CapturePtr = NULL; // 2026-11-11: see above
@@ -1035,6 +1039,17 @@ const char gOptionList[] =
 	"  --osc-csound-advance ms: with --osc-csound: start the lines this time earlier (the output buffer of Csound, up to 140 ms)\n"
 	"  --rt-dump outfile:      with --csoundrt, --scrt or --osc: write the messages to file 'outfile' as text, each with its date,\n"
 	"                          instead of sending them, and don't wait for real time (no server is needed: used for tests)\n"
+	"  -li infile:             lights (DMX512): description of the lamps and of their cues, which are the objects having the same names\n"
+	"  --check-lights infile:  list the incorrect lines of this description, then quit (no action needed)\n"
+	"  --dmx host[:port]:      in real time, send the levels of the lights described by '-li' to this address by Art-Net\n"
+	"                          (default UDP port 6454)\n"
+	"  --dmx sacn[:host[:port]]: the same by the protocol sACN (E1.31), to all receivers (multicast) or to this address (port 5568)\n"
+	"  --dmx-delay ms:         delay of the lights, to match the latency of the sound (negative: lights earlier)\n"
+	"  --cue-osc host:port:    in real time, send the OSC messages of the cues (lines 'osc ...' of the '-li' file) to this lighting desk\n"
+	"                          or program. Its lines 'msc ...' (MIDI Show Control) are sent to the MIDI outputs, with '--rtmidi'\n"
+	"  --cuesout outfile:      not in real time: write the list of the cues of the lights, with their dates in the MIDI file,\n"
+	"                          Csound score or event list (text with tabulations)\n"
+	"  --dmxout outfile:       not in real time: write the levels of the lights, as a show of 'ola_recorder' (Open Lighting Architecture)\n"
 	"  --osc-in port[@address]: in real time, receive OSC messages /bp/note, /bp/cc, /bp/K, /bp/script... on UDP port 'port' of\n"
 	"                          this computer (or of 'address', e.g. 0.0.0.0 for all networks): they act as a MIDI input (see OSCInput.c)\n"
 	"\n"
@@ -1114,6 +1129,11 @@ int ParsePreInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 			ListMIDIPorts();
 			return EXIT;
 			}
+		if(strcmp(args[argn], "--check-lights") == 0)	{ // 2026-12-29 Lists the incorrect lines of a lights file, used by the page of '-li' files of the interface (lights.php) - by Claude
+			if(argn + 1 < argc) DMXLoadFile(args[argn + 1]);
+			else BPPrintMessage(0,odError,"=> Missing file name after --check-lights\n");
+			return EXIT;
+			}
 		
 		// need to parse these args before Init() so that init messages are redirected
 		if(strcmp(args[argn], "-e") == 0 || strcmp(args[argn], "--use-stderr") == 0)	{
@@ -1136,6 +1156,7 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 	action_t action = no_action;
 	char* thepath;
 	char* new_thepath;
+	const char* lightsfile = NULL;
 
 	Seed = 0L;
 	while(argn < argc) {
@@ -1386,6 +1407,42 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 						return ABORT;
 						}
 					}
+				else if(strcmp(args[argn], "-li") == 0)	{
+					// 2026-12-29 File describing the lights and their cues, named by "-li.NAME" on top of a grammar or data (DMX.c) - Claude
+					if(++argn < argc) lightsfile = args[argn];
+					else {
+						BPPrintMessage(0,odError, "\n=> Missing filename after %s\n\n", args[argn-1]);
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--dmx") == 0)	{
+					// 2026-12-29 Address to which the levels of the lights are sent by Art-Net, in real time (DMX.c) - Claude
+					if(++argn >= argc || DMXOption(args[argn]) != OK) {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect address after --dmx (e.g. 127.0.0.1, 192.168.1.50:6454, sacn, or sacn:192.168.1.50)\n\n");
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--cue-osc") == 0)	{
+					// 2026-12-29 Lighting desk receiving the OSC messages of the cues, in real time (DMX.c) - Claude
+					if(++argn >= argc || DMXCueOSCOption(args[argn]) != OK) {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect address after --cue-osc (e.g. 192.168.1.60:8000)\n\n");
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--cuesout") == 0 || strcmp(args[argn], "--dmxout") == 0)	{
+					// 2026-12-29 List of the cues and levels of the lights written to files, when not in real time (DMX.c) - Claude
+					if(++argn >= argc || DMXFileOption(strcmp(args[argn-1], "--dmxout") == 0,args[argn]) != OK) {
+						BPPrintMessage(0,odError, "\n=> Missing filename after %s\n\n", args[argn-1]);
+						return ABORT;
+						}
+					}
+				else if(strcmp(args[argn], "--dmx-delay") == 0)	{
+					// 2026-12-29 Delay (ms) of the lights, matching the latency of the sound (DMX.c) - Claude
+					if(++argn >= argc || DMXDelayOption(args[argn]) != OK) {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect number of milliseconds after --dmx-delay\n\n");
+						return ABORT;
+						}
+					}
 				else if(strcmp(args[argn], "--rt-dump") == 0)	{
 					// 2026-11-22 With --csoundrt, --scrt or --osc: the messages are written to a file as text instead of being sent,
 					// without waiting for real time, so that the outputs of two builds can be compared (run-ctests.sh)
@@ -1535,6 +1592,9 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 			opts->useRealtimeMidi = FALSE;
 			}
 		}
+	// 2026-12-29 Lights, in real time or with --rt-dump. The performance goes on without them if they can't be controlled (DMX.c) - Claude
+	if(lightsfile != NULL && opts->action != compile) DMXLoadFile(lightsfile);
+	DMXOpen(opts->useRealtimeMidi == TRUE || CsoundRT);
 	// 2026-12-19 OSC input, opened before the MIDI system since it makes BP3 interactive (on Linux, ALSA is then read without blocking) - Claude
 	if(OSCInputOpen((opts->useRealtimeMidi == TRUE || CsoundRT) && CsRTDumpName == NULL) != OK) return ABORT;
 	if(opts->useRealtimeMidi == TRUE) {

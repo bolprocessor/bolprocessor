@@ -352,7 +352,10 @@ int WriteMIDIbyte(Milliseconds time,byte midi_byte) {
 			if(Writedword(OpenMIDIfilePtr, Midi_msg, MIDIbytestate) != OK) goto BAD;
 			MIDItracklength += MIDIbytestate;
 			}
-		if(OldMIDIfileTime == -1L) OldMIDIfileTime = time;
+		if(OldMIDIfileTime == -1L) {
+			OldMIDIfileTime = time;
+			DMXFileOrigin(time); // 2026-12-29 Date 0 of the files of the lights (DMX.c)
+			}
 		// This happens in the beginning of the file
 			
 		if(time < OldMIDIfileTime) OldMIDIfileTime = time;

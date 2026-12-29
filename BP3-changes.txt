@@ -7,6 +7,19 @@ Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
 -----
+2026-12-29 (version 3.8.4)
+This version can control the lights of a stage while it plays music in real time (DMX512 protocol):
+https://bolprocessor.org/lights-dmx/
+
+Don't forget to update the PHP interface:
+https://github.com/bolprocessor/php-frontend/
+Also reload the set of examples:
+https://github.com/bolprocessor/bp3-ctests/archive/main.zip
+
+=> Running an installer (MacOS/Windows) or a script (Linux) performs all operations in a single step:
+https://bolprocessor.org/install/
+
+-----
 2026-12-21 -> 2026-12-29 (version 3.8.3)
 This version is equipped for speech synthesis. Read:
 https://bolprocessor.org/speech-synthesis/
@@ -16,14 +29,6 @@ Minimising polymetric structures has been revised, several bugs fixed.
 Read: https://bolprocessor.org/minimising-a-polymetric-structure/
 The polymetric structures of imported MIDI files are minimised.
 Read: https://bolprocessor.org/importing-midifiles/#midi-import-minimising
-
-Don't forget to update the PHP interface:
-https://github.com/bolprocessor/php-frontend/
-Also reload the set of examples:
-https://github.com/bolprocessor/bp3-ctests/archive/main.zip
-
-=> Running an installer (MacOS/Windows) or a script (Linux) performs all operations in a single step:
-https://bolprocessor.org/install/
 
 -----
 2026-12-20 (version 3.8.2)

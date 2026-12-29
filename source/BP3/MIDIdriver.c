@@ -1477,18 +1477,21 @@ int ListenToEvents() {
 	}
 
 // 2026-12-17 A SysEx message sent to the controller outputs (ControllerOutput[], see PadGroups.c), e.g. the request of the positions of the faders
-void SendSysExToControllers(unsigned char* data,int length) {
-	int index;
-	if(data == NULL || length < 2) return;
+int SendSysExToOutputs(unsigned char* data,int length,int controllers) {
+	// To the controllers or, if 'controllers' is FALSE, to the other outputs (2026-12-29, MIDI Show Control, see DMX.c), i.e. all those that don't
+	// light pads. Returns the number of outputs
+	int index, n = 0;
+	if(data == NULL || length < 2) return(0);
     #if defined(__APPLE__)
 		Byte buffer[512];
 		MIDIPacketList* packetList = (MIDIPacketList*) buffer;
 		MIDIPacket* packet = MIDIPacketListInit(packetList);
 		packet = MIDIPacketListAdd(packetList,sizeof(buffer),packet,0,(ByteCount) length,(const Byte*) data);
-		if(packet == NULL) return;
+		if(packet == NULL) return(0);
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
-			if(!ControllerOutput[index] || MIDIoutputMissing[index]) continue;
+			if((controllers ? !ControllerOutput[index] : PadLightOutput[index]) || MIDIoutputMissing[index]) continue;
 			MIDISend(MIDIoutPort,MIDIoutputdestination[index],packetList);
+			n++;
 			}
     #endif
     #if defined(_WIN64)
@@ -1496,29 +1499,34 @@ void SendSysExToControllers(unsigned char* data,int length) {
 			MIDIHDR midiHdr;
 			HMIDIOUT h;
 			int t;
-			if(!ControllerOutput[index] || MIDIoutputMissing[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
+			if((controllers ? !ControllerOutput[index] : PadLightOutput[index]) || MIDIoutputMissing[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
 			memset(&midiHdr,0,sizeof(MIDIHDR));
 			midiHdr.lpData = (LPSTR) data;
 			midiHdr.dwBufferLength = midiHdr.dwBytesRecorded = length;
 			if(midiOutPrepareHeader(h,&midiHdr,sizeof(MIDIHDR)) != MMSYSERR_NOERROR) continue;
-			midiOutLongMsg(h,&midiHdr,sizeof(MIDIHDR));
+			if(midiOutLongMsg(h,&midiHdr,sizeof(MIDIHDR)) == MMSYSERR_NOERROR) n++;
 			for(t = 0; t < 100 && midiOutUnprepareHeader(h,&midiHdr,sizeof(MIDIHDR)) == MIDIERR_STILLPLAYING; t++) Sleep(1);
 			}
     #endif
     #if defined(__linux__)
-		if(Seq_handle == NULL) return;
+		if(Seq_handle == NULL) return(0);
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
 			snd_seq_event_t ev;
-			if(!ControllerOutput[index] || MIDIoutputMissing[index] || Out_port[index] < 0) continue;
+			if((controllers ? !ControllerOutput[index] : PadLightOutput[index]) || MIDIoutputMissing[index] || Out_port[index] < 0) continue;
 			snd_seq_ev_clear(&ev);
 			snd_seq_ev_set_subs(&ev);
 			snd_seq_ev_set_direct(&ev);
 			snd_seq_ev_set_sysex(&ev,length,data);
 			snd_seq_ev_set_source(&ev,Out_port[index]);
-			snd_seq_event_output(Seq_handle,&ev);
+			if(snd_seq_event_output(Seq_handle,&ev) >= 0) n++;
 			}
 		snd_seq_drain_output(Seq_handle);
     #endif
+	return(n);
+	}
+
+void SendSysExToControllers(unsigned char* data,int length) {
+	SendSysExToOutputs(data,length,TRUE);
 	return;
 	}
 

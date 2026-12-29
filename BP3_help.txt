@@ -120,6 +120,45 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
     to Off for its ports.
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#which-controllers
     and https://bolprocessor.org/ableton-live/#which-controllers
+### Lights (DMX512)
+Read https://bolprocessor.org/lights-dmx/
+In real time (real-time MIDI, Csound, SuperCollider or OSC), BP3 may control the lights of a stage
+together with the music. It sends their levels by Art-Net or sACN to an interface or a program such as QLC+.
+• A line "-li.NAME" on top of a grammar or data names the lights file, which describes the lamps
+    and their cues. Click its EDIT button to create or change it. Example: -gr.lights, -li.stage
+• A cue is a time-object: its name belongs to the alphabet, and it is played by writing it in the score,
+    usually in a field of its own: {4, C4 D4 E4 F4, sunrise _ flash -}
+• Lines of the lights file:
+        Fixture front = universe 0 channel 1: dimmer red green blue
+        Group sides = left right            ("all" is the group of all lamps)
+        Start front pan 50                  (level before the first cue)
+        Stop fade = 1 s                     (fade to black at the end and on STOP)
+        Cue sunrise                         (name of the cue, then its lines)
+        0% back red 0, front dimmer 20
+        100% back red 100
+        Cue pulse repeat 500 ms             (played again until the end of the object)
+• Levels are 0 to 100. Dates are a percentage of the duration of the object, or a time
+    after its start (250 ms, 1.5 s). Levels change gradually from one line to the next.
+• Below the MIDI ports, "Lights" shows where levels are sent ("Settings": protocol, address, port, delay).
+    With sACN, an empty address means all receivers of the network.
+• The simulated stage is a window showing the lamps, without any equipment. PRODUCE and PLAY open it
+    when the lights are sent to this computer (127.0.0.1). "START THE STAGE" opens it as well.
+• A cue may also trigger a lighting desk (or a program such as QLC+) having its own cues. Example: -gr.lights_desk, -li.desk
+        0% osc /eos/cue/1/12/fire           (OSC message, sent to the address typed in "Settings")
+        100% osc /lights/flash 0.0          (values: 5, 0.5, "text", true, false)
+        0% msc go 12 list 1                 (MIDI Show Control, sent to the MIDI outputs: go, stop, resume,
+                                             load, go off, fire N, all off, restore, reset)
+        MSC = device 5                      (number of the desk, otherwise all)
+        On end osc /lights/cue 0            (also On start, On pause, On continue, On panic)
+• With a MIDI file, a Csound score or an event list, the dates of the cues (NAME_lights.tsv)
+    and all levels (NAME_lights.show, for "ola_recorder") are written to files.
+• Faders and pads: lines of the interaction file ("-in"), see "Interactive mode". Example: -gr.lights_pads
+        IN Light sides = controller #49 channel 1       (a lamp, a group or "all")
+        IN Blackout = pad 7 channel 1 colour 5          (press again to get the lights back)
+        IN Cue flash = pad 0 channel 1 colour 3 duration 250 ms
+    127 leaves the levels as in the cues, 0 is dark. A cue without duration lasts 1 s.
+• PAUSE holds the lights, STOP fades them to black, PANIC turns them off at once.
+• Flashing lights may cause seizures. Never use DMX512 to control anything dangerous.
 ### OSC input
 Read https://bolprocessor.org/interactions-in-midi-and-csound/#osc-input
 In real time (real-time MIDI, Csound, SuperCollider or OSC), BP3 may receive OSC messages

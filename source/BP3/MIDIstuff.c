@@ -343,6 +343,7 @@ int MIDIflush(int quick, int now) {
 				}
 			if(ChangedGrammar || ChangedSettings) {
 				eventCount = 0L;
+				DMXCancel(); // 2026-12-29 Cues of the lights of items that will not be played
 				TimeStopped = (getClockTime() - time_now); // Microseconds
 				time_now = getClockTime() - initTime; // Microseconds
 				LastTime = (time_now + TimeStopped) / 1000L; // Milliseconds
@@ -707,6 +708,7 @@ INTERPRET:
 		pressed = (c2 > 0);
 		// 2026-12-17 Pad of a group "IN Choose ..." (PadGroups.c)
 		if(pressed && c == NoteOn && PadPressed(c1,channel)) return(OK);
+		if(pressed && c == NoteOn && DMXPadPressed(c1,channel)) return(OK); // 2026-12-29 Blackout or cue of the lights (DMX.c)
 		if(pressed && EndRepeatChan > 0 && c1 == EndRepeatKey && c0 == (NoteOn+EndRepeatChan-1)) {
 			Nplay = 1; SynchroSignal = OFF;
 			ShowMessage(TRUE,wMessage,"Stop repeating!");
@@ -938,7 +940,7 @@ int check_stop_instructions(unsigned long time) {
 int Ctrl_adjust(MIDI_Event *p_e,int c0,int c1,int c2) {
 	int speed_change,i,j,r,c11;
 	long count = 12L,oldn,dt;
-	r = MISSED;
+	r = DMXControllerInput(c0,c1,c2); // 2026-12-29 "IN Light sides = controller #C channel M" (DMX.c). The same controller may also act on instruments or parameters
 	ControllerValueReceived(c0,c1,c2); // 2026-12-17 Remembered for the K parameters after a compilation (PadGroups.c)
 	// 2026-12-12 "IN Volume instrument N = controller #C channel M", "IN Pan instrument N..." and "IN Reverb instrument N..." (real-time Csound, SuperCollider and OSC)
 	if(InstrumentControlInput(c0,c1,c2) == OK) return OK;
