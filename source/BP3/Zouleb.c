@@ -60,6 +60,50 @@ int DeleteSerialTools(tokenbyte ***pp_a) {
 	return(OK);
 	}
 
+int AtClosingBracket(tokenbyte ***pp_a,unsigned long i) {
+	// 2026-12-29 Called after a serial tool has been applied. If another tool follows its range, e.g. "{_retro C4 _retro} B4", the inner call of Zouleb() went up to the '}' of the expression. This '}' was skipped, and the notes following the expression were processed as part of it.
+	// At the end of the item it may be the '}' of an expression in the range of the tool, and skipping it is correct in both cases - by Claude
+	tokenbyte p;
+	p = (**pp_a)[i+1];
+	if((**pp_a)[i] != T0 || (p != 13 && p != 23)) return(FALSE);
+	return((**pp_a)[i+2] != TEND || (**pp_a)[i+3] != TEND);
+	}
+
+unsigned long EndOfToolRange(tokenbyte ***pp_a,unsigned long origin,unsigned long end) {
+	// 2026-12-29 Called after a serial tool has been applied to (origin,end). If another tool follows this range, the inner call of Zouleb() also processed what follows, and it may have moved a longer element across 'end', e.g. "_retro C4 _rndseq {D4 E4} F4 _retro G4".
+	// If 'end' no longer falls between two elements (note with its '_' and '&', number, control, expression), the range is extended to the end of the field, so that no element is cut. Elements are those of Zouleb(): change them together - by Claude
+	unsigned long i;
+	int level;
+	tokenbyte m,p;
+
+	level = 0;
+	i = origin;
+	while(TRUE) {
+		if(i == end && level == 0) return(end);
+		m = (**pp_a)[i]; p = (**pp_a)[i+1];
+		if(m == TEND && p == TEND) return(i);
+		if(m == T0 && (p == 12 || p == 22)) level++;
+		if(m == T0 && (p == 13 || p == 23) && --level < 0) return(i);
+		if(m == T0 && p == 14 && level == 0 && i > origin) return(i);
+		i += 2L;
+		if(m == T37 || m == T43) {	// Two pairs
+			if((**pp_a)[i] == m) i += 2L;
+			}
+		else if(m == T1 || (m == T0 && (p == 11 || p == 21 || p == 24 || p == 25))) {	// Number or tempo marker
+			while((**pp_a)[i] == T1) i += 2L;
+			if(m == T1 && (**pp_a)[i] == T0 && (**pp_a)[i+1] == 11) {	// '/'
+				do i += 2L;
+				while((**pp_a)[i] == T1);
+				}
+			}
+		else if(m == T3 || m == T4 || m == T9 || m == T25 || (m == T0 && p == 19)) {
+			if(m == T0) i += 2L;	// '&' preceding a note
+			while(((**pp_a)[i] == T3 || (**pp_a)[i] == T25 || (**pp_a)[i] == T4 || (**pp_a)[i] == T9) && (**pp_a)[i+1] == 0) i += 2L;
+			if((**pp_a)[i] == T0 && (**pp_a)[i+1] == 18) i += 2L;	// '&' following a note
+			}
+		}
+	}
+
 int Zouleb(tokenbyte ***pp_a,unsigned long *p_pos_init,int level,int retro,int rndseq,int rotate,long rotate_init,int orgseed,unsigned long *p_ilimit,unsigned long *p_endprocess,int repeat) {
 
 	int result,seed,newrotate,store,more,next_is_bracket;
@@ -182,8 +226,9 @@ int Zouleb(tokenbyte ***pp_a,unsigned long *p_pos_init,int level,int retro,int r
 						BPPrintMessage(0,odInfo,"@ after Zouleb _retro, level = %d, i = %ld\n",level,i);
 						BPPrintMessage(0,odInfo,"Level %d ",level);
 						}
+					end = EndOfToolRange(pp_a,origin,end);
 					if((result = StoreChunk(&p_chunk,&ichunk,&ichunkmax,origin,end)) != OK) goto EXITZOULEB;
-					if(next_is_bracket) {
+					if(next_is_bracket || AtClosingBracket(pp_a,i)) {
 						if(TraceZouleb) 
 							BPPrintMessage(0,odInfo,"=> next_is_bracket after _retro => continue, i = %ld\n",i);
 						continue;
@@ -204,8 +249,9 @@ int Zouleb(tokenbyte ***pp_a,unsigned long *p_pos_init,int level,int retro,int r
 						BPPrintMessage(0,odInfo,"@ after Zouleb _rndseq, level = %d, i = %ld, rndseq = %d\n",level,i,rndseq);
 						BPPrintMessage(0,odInfo,"Level %d ",level);
 						}
+					end = EndOfToolRange(pp_a,origin,end);
 					if((result = StoreChunk(&p_chunk,&ichunk,&ichunkmax,origin,end)) != OK) goto EXITZOULEB;
-					if(next_is_bracket) {
+					if(next_is_bracket || AtClosingBracket(pp_a,i)) {
 						if(TraceZouleb) 
 							BPPrintMessage(0,odInfo,"=> next_is_bracket after _rndseq => continue, i = %ld\n",i);
 						continue;
@@ -241,8 +287,9 @@ int Zouleb(tokenbyte ***pp_a,unsigned long *p_pos_init,int level,int retro,int r
 						BPPrintMessage(0,odInfo,"@ after Zouleb _ordseq, level = %d, i = %ld\n",level,i);
 						BPPrintMessage(0,odInfo,"Level %d ",level);
 						}
+					end = EndOfToolRange(pp_a,origin,end);
 					if((result = StoreChunk(&p_chunk,&ichunk,&ichunkmax,origin,end)) != OK) goto EXITZOULEB;
-					if(next_is_bracket) {
+					if(next_is_bracket || AtClosingBracket(pp_a,i)) {
 						if(TraceZouleb) 
 							BPPrintMessage(0,odInfo,"=> next_is_bracket after _ordseq => continue, i = %ld\n",i);
 						continue;
@@ -273,8 +320,9 @@ int Zouleb(tokenbyte ***pp_a,unsigned long *p_pos_init,int level,int retro,int r
 					BPPrintMessage(0,odInfo,"@ after Zouleb _rotate, level = %d, i = %ld\n",level,i);
 					BPPrintMessage(0,odInfo,"Level %d ",level);
 					}
+				end = EndOfToolRange(pp_a,origin,end);
 				if((result = StoreChunk(&p_chunk,&ichunk,&ichunkmax,origin,end)) != OK) goto EXITZOULEB;
-				if(next_is_bracket) {
+				if(next_is_bracket || AtClosingBracket(pp_a,i)) {
 					if(TraceZouleb) 
 						BPPrintMessage(0,odInfo,"=> next_is_bracket after _rotate => continue, i = %ld\n",i);
 					continue;
@@ -647,8 +695,9 @@ unsigned long NextEnd(tokenbyte ***pp_a,unsigned long iorg,int *p_next_is_bracke
 		if(m == T0 && (p == 13 || p == 23)) {	//  '}' or  temp '}'
 			if(level <= 0) {
 				(*p_next_is_bracket) = TRUE;
-				if(is_field || is_ordseq) return(i);
-				else return(i + 2L);
+				// 2026-12-29 The '}' closing the expression that contains a tool is not in its range: it moved with the notes when an outer tool changed their order, e.g. "{E4, {_retro, E4 _retro}}", and the unbalanced braces made PolyExpand() crash. It was already so with ',' and _ordseq - fixed by Claude
+				if(is_poly) return(i + 2L);
+				else return(i);
 				}
 			level--;
 			}

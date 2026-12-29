@@ -181,7 +181,7 @@ extern dword MIDItracklength,Midi_msg;
 extern Milliseconds OldMIDIfileTime;
 extern unsigned long LapWait,WhenItStarted;
 extern long long MaxOutputFileSize;
-extern int ****p_Image,****p_NoteImage,MaxGram,MaxRul,SplitTimeObjects,SplitVariables,SplitLines,ExpandExpressions,Token,Step,
+extern int ****p_Image,****p_NoteImage,MaxGram,MaxRul,SplitTimeObjects,SplitVariables,SplitLines,ExpandExpressions,WritePlayedNotes,Token,Step,
 	SpaceOn,
 	VariableOn,N_err,nstore,NumberTables,OkShowExpand,Improvize,Analyzing,ComputeWhilePlay,Varweight,MIDIcapture,
 	TransposeInput,TransposeValue,

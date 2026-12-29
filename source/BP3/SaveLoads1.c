@@ -1186,6 +1186,7 @@ int LoadSettings(const char *filename, int startup) {
 	FileWriteMode = NOW;
 	SplitLines = FALSE;
 	ExpandExpressions = FALSE; // 2026-11-13
+	WritePlayedNotes = FALSE; // 2026-12-29
 	MaxOutputFileSize = DEFTMAXOUTPUTFILESIZE * 1000000LL; // 2026-11-13
 	ProgNrFrom = 1;
 	NotSaidKpress = TRUE;
@@ -1278,6 +1279,7 @@ int LoadSettings(const char *filename, int startup) {
 		else if(strcmp(key,"Split_|SplitVariables|") == 0) SplitVariables = intvalue;
 		else if(strcmp(key,"SplitLines") == 0) SplitLines = intvalue;
 		else if(strcmp(key,"ExpandExpressions") == 0) ExpandExpressions = intvalue; // 2026-11-13
+		else if(strcmp(key,"WritePlayedNotes") == 0) WritePlayedNotes = intvalue; // 2026-12-29
 		else if(strcmp(key,"MaxOutputFileSize") == 0) { // MB 2026-11-13
 			if(intvalue < 1) intvalue = 1;
 			MaxOutputFileSize = (long long) intvalue * 1000000LL;

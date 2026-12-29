@@ -443,6 +443,9 @@ int AdjustWeights(void);
 int ProduceAll(t_gram*,tokenbyte***,int);
 int ProduceItems(int,int,int,tokenbyte***);
 int PrintWorkString(int,int,int,int,tokenbyte***);
+int CopyWithSerialTools(tokenbyte***,tokenbyte***);
+int ApplyPitchTools(tokenbyte***,tokenbyte***);
+int RemoveRedundantBraces(tokenbyte***,int);
 int BalancedPoly(tokenbyte***);
 int CheckItemProduced(t_gram*,int,tokenbyte***,long*,int,int,int);
 int AllFollowingItems(t_gram*,tokenbyte***,long****,long****,long*,int,int,int,int,int,int,tokenbyte****,int*,long*,int,UInt64);
@@ -860,6 +863,8 @@ int PolyExpand(tokenbyte**,tokenbyte***,unsigned long,unsigned long*,unsigned lo
 int Check_ic(unsigned long,unsigned long**,int,tokenbyte****);
 int CheckPeriodOrLine(int,int*,int*,FILE*,TextHandle,int*,unsigned long,int*);
 int StoreChunk(ChunkPointer***,long*,long*,unsigned long,unsigned long);
+unsigned long EndOfToolRange(tokenbyte***,unsigned long,unsigned long);
+int AtClosingBracket(tokenbyte***,unsigned long);
 int Zouleb(tokenbyte***,unsigned long*,int,int,int,int,long,int,unsigned long*,unsigned long*,int);
 int DeleteSerialTools(tokenbyte***);
 unsigned long NextEnd(tokenbyte***,unsigned long,int*);

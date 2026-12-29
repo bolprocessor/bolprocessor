@@ -164,8 +164,7 @@ int PolyMake(tokenbyte ***pp_a,double *p_maxseq,int notrailing) {
 		if(p == 13 || p == 23) {	// '}'
 			if(level < 1) {
 				BPPrintMessage(0,odError,"=> Err. PolyMake(). {} not balanced: too many '}', i = %ld\n",i);
-				level = 1;
-		//		r = ABORT; goto QUIT;
+				r = MISSED; goto QUIT;	// 2026-12-29 PolyExpand() would crash - by Claude
 				}
 			else level--;
 			continue;
@@ -1766,7 +1765,7 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 	int trace_und = 0;
 
 	for(a=0; a < k; a++) {	// Calculate undetermined rests
-		// The reverse process is implemented on data.php: minimise_item(), whose undetermined_rest() applies the same rule
+		// The reverse process is implemented in php/_minimise.php: minimise_item(), whose undetermined_rest() applies the same rule
 		if((*p_vargap)[a] > 0) {
 			restart = TRUE;
 			Substract(pmax,qmax,(*p_p)[a],(*p_q)[a],&xp,&xq,&sign,&overflow);
@@ -1788,7 +1787,7 @@ int PolyExpand(tokenbyte **p_b,tokenbyte ***pp_a,unsigned long idorg,unsigned lo
 					// expression (oldspeed/oldscaling), and pmax/qmax are left unchanged. Since the result is truncated to the common unit (lcm), it depended on the
 					// tempo set before the expression (rests of 1/2 beat in {A4 F4 G4, _rest C4 D4 _rest E4}, but 2/3 after _tempo(4/3)) and on the units of the fields
 					// placed before (rests of 2/3 instead of 1 in the last field of {C4 D4 E4, A4 B4 F4 _rest G4 _rest A4 _rest, C5 _rest D5 _rest E5 _rest}).
-					// The same rule is in undetermined_rest() of data.php: change both together - by Claude
+					// The same rule is in undetermined_rest() of _minimise.php: change both together - by Claude
 					double tup = oldspeed, tdown = oldscaling; // Two integers, except after the markers '**' and '\\' (terms below 1)
 					if(tup > 0. && tup < 1.) { tdown = tdown / tup; tup = 1.; }
 					if(tdown > 0. && tdown < 1.) { tup = tup / tdown; tdown = 1.; }

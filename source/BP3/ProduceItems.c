@@ -2012,10 +2012,16 @@ int MatchTemplate(tokenbyte ***pp_a,tokenbyte ***pp_b) {
 
 int PrintWorkString(int expand,int w,int datamode,int ifunc,tokenbyte ***pp_a) {
 	int r;
-	tokenbyte **p_b;
+	tokenbyte **p_b,**p_played;
 	double maxseqapprox;
 
 	r = OK;
+	p_played = NULL;
+	if(WritePlayedNotes && w == OutputWindow) { // 2026-12-29
+		if((r=ApplyPitchTools(pp_a,&p_played)) == ABORT) return(r);
+		r = OK;
+		if(p_played != NULL) pp_a = &p_played; // The item itself is not changed, as it may still be played
+		}
 #ifdef __BP3_WASM__
 	expand = FALSE;
 #endif
@@ -2046,7 +2052,259 @@ int PrintWorkString(int expand,int w,int datamode,int ifunc,tokenbyte ***pp_a) {
 		MyDisposeHandle((Handle*)&p_b);
 		}
 QUIT:
+	if(p_played != NULL) MyDisposeHandle((Handle*)&p_played);
 	return(r);
+	}
+
+
+int CopyWithSerialTools(tokenbyte ***pp_a,tokenbyte ***pp_b) {
+	// 2026-12-29 Setting "Write notes as played": copy of the item without its structure (parentheses, homomorphisms), in which serial tools
+	// (_retro, _rndseq, _ordseq, _rotate...) have been applied and removed, as PolyMake() does when the item is played.
+	// The random sequence is resumed as it was, so that _rndseq gives the same order again when the item is played - by Claude
+	unsigned long pos_init,ilimit,endprocess;
+	long depthmem,indexmem;
+	unsigned int state;
+	int r,usedmem;
+	long seedmem;
+
+	if((*pp_b=(tokenbyte**) GiveSpace((Size) MyGetHandleSize((Handle)*pp_a))) == NULL) return(ABORT);
+	if(PrintArg(FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,stdout,wData,pp_b,pp_a) != OK) return(ABORT);
+	pos_init = ilimit = endprocess = ZERO;
+	state = bp3_rand_state(); seedmem = Seed; usedmem = UsedRandom;
+	depthmem = ProduceStackDepth; indexmem = ProduceStackIndex;
+	r = Zouleb(pp_b,&pos_init,0,0,FALSE,0,Infpos,NOSEED,&ilimit,&endprocess,FALSE);
+	bp3_srand(state); Seed = seedmem; UsedRandom = usedmem;
+	ProduceStackDepth = depthmem; ProduceStackIndex = indexmem;
+	if(r != OK && r != STOP) return(ABORT);
+	return(DeleteSerialTools(pp_b));
+	}
+
+
+int ApplyPitchTools(tokenbyte ***pp_a,tokenbyte ***pp_b) {
+	// 2026-12-29 Setting "Write notes as played": makes a copy of the item in which serial tools are applied (CopyWithSerialTools()), _transpose() and _keyxpand() are removed
+	// and each note is the one that is played. Values are nested, cumulated and ordered as in FillPhaseDiagram() (T26, T40, '{', ',' and '}')
+	// and applied as in TransposeAndExpand() (MakeSound.c): change them together - by Claude
+	// Redundant braces, most of which limited the scope of these controls, are then removed (also in an item without these controls).
+	// (*pp_b) stays NULL if the result can't be written as notes: the item is then written unchanged.
+	typedef struct {
+		int trans,xpandkey,xpandval,transposefirst;
+		} t_pitchtools;
+	t_pitchtools *stack,curr;
+	tokenbyte m,p,**p_c,**p_serial;
+	unsigned long i,j;
+	int key,newkey,level,maxlevel,active,found,serial,structure,variables,r,tied[128];
+	double orgval;
+	char line[MAXLIN];
+	const char *reason;
+	static int told = FALSE;
+
+	serial = structure = variables = FALSE;
+	for(i = ZERO; ; i += 2L) {
+		m = (**pp_a)[i]; p = (**pp_a)[i+1];
+		if(m == TEND && p == TEND) break;
+		if((m == T12 && p >= 21 && p <= 24) || m == T39) serial = TRUE;
+		if(m == T2 || m == T5) structure = TRUE;
+		if(m == T4) variables = TRUE;
+		}
+	reason = NULL;
+	p_serial = NULL;
+	if(serial && variables) reason = "it contains serial tools and variables"; // The definition of a variable (glossary) may be several notes
+	else if(serial || structure) {
+		if(CopyWithSerialTools(pp_a,&p_serial) != OK) {
+			if(p_serial != NULL) MyDisposeHandle((Handle*)&p_serial);
+			return(ABORT);
+			}
+		pp_a = &p_serial;
+		}
+
+	level = maxlevel = found = 0;
+	for(i = ZERO; ; i += 2L) {
+		m = (**pp_a)[i]; p = (**pp_a)[i+1];
+		if(m == TEND && p == TEND) break;
+		if(m == T26 || m == T40) found = TRUE;
+		if(m == T0 && (p == 12 || p == 22) && ++level > maxlevel) maxlevel = level;
+		if(m == T0 && (p == 13 || p == 23)) level--;
+		}
+	if((p_c=(tokenbyte**) GiveSpace((Size)(i + 4L) * sizeof(tokenbyte))) == NULL) return(ABORT);
+	if((stack=(t_pitchtools*) malloc((maxlevel + 1) * sizeof(t_pitchtools))) == NULL) {
+		MyDisposeHandle((Handle*)&p_c);
+		if(p_serial != NULL) MyDisposeHandle((Handle*)&p_serial);
+		return(ABORT);
+		}
+	curr.trans = 0; curr.xpandkey = -1; curr.xpandval = 0; curr.transposefirst = TRUE;
+	stack[0] = curr;
+	for(key = 0; key < 128; key++) tied[key] = -1;
+	level = 0;
+	for(i = j = ZERO; reason == NULL; i += 2L) {
+		m = (**pp_a)[i]; p = (**pp_a)[i+1];
+		if(m == TEND && p == TEND) break;
+		if(m == T26) {	// _transpose(), added to the value of the enclosing expression
+			curr.trans = stack[level].trans + p;
+			curr.transposefirst = TRUE;
+			continue;
+			}
+		if(m == T40) {	// _keyxpand(), multiplied by the value of the enclosing expression if the centre is the same
+			curr.xpandkey = p % MAXSTRINGCONSTANTS;
+			curr.xpandval = (p - curr.xpandkey) / MAXSTRINGCONSTANTS;
+			if(curr.xpandkey == stack[level].xpandkey) {
+				orgval = (*p_NumberConstant)[stack[level].xpandval];
+				my_sprintf(line,"%.4f",orgval * (*p_NumberConstant)[curr.xpandval]);
+				if((r=FixNumberConstant(line)) < 0) {
+					free(stack);
+					MyDisposeHandle((Handle*)&p_c);
+					if(p_serial != NULL) MyDisposeHandle((Handle*)&p_serial);
+					return(ABORT);
+					}
+				curr.xpandval = r;
+				}
+			curr.transposefirst = FALSE;
+			continue;
+			}
+		active = (curr.trans != 0 || curr.xpandkey > -1);
+		switch(m) {
+			case T0:
+				if(p == 12 || p == 22) stack[++level] = curr;
+				else if(p == 13 || p == 23) {
+					if(level > 0) curr = stack[level--];
+					else reason = "serial tools make its braces unbalanced";
+					}
+				else if(p == 14) curr = stack[level];
+				break;
+			case T3:
+			case T47:
+			case T7:
+			case T25:
+				if(m == T25 || p >= 16384) {
+					key = (m == T25) ? p : (p - 16384);
+					if(key < 0 || key > 127) break;
+					newkey = key;
+					if(active && key > 0) { // As in MakeSound(), note 25
+						if(curr.transposefirst) TransposeKey(&newkey,curr.trans);
+						newkey = ExpandKey(newkey,(short)curr.xpandkey,(short)curr.xpandval);
+						if(!curr.transposefirst) TransposeKey(&newkey,curr.trans);
+						}
+					// A tied note is played with the values found at its start
+					if(i >= 2L && (**pp_a)[i-2] == T0 && (**pp_a)[i-1] == 19 && tied[key] >= 0) {
+						newkey = tied[key];
+						tied[key] = -1;
+						}
+					if((**pp_a)[i+2] == T0 && (**pp_a)[i+3] == 18) tied[key] = newkey;
+					p += newkey - key;
+					}
+				else if(p > 1 && active && (p >= Jbol || p_OkTransp == NULL || p_OkMap == NULL || (*p_OkTransp)[p] || (*p_OkMap)[p]))
+					reason = "sound-objects are transposed or expanded";
+				break;
+			case T4:
+				if(active) reason = "variables are transposed or expanded";
+				break;
+			case T5:
+				reason = "it contains homomorphisms";
+				break;
+			case T12:
+				if(p >= 21 && p <= 24) continue;	// _randomize, no longer useful, and tools that DeleteSerialTools() leaves when several follow each other
+				if(p == 28) continue;	// _transposefixed
+				if(p == 29 || p == 30) reason = "_transposecont or _transposestep makes transpositions depend on time";
+				break;
+			}
+		if(m == T39) continue;	// _rotate, same reason
+		if(m == T0 && (p == 13 || p == 14 || p == 23) && (j == ZERO || ((*p_c)[j-2] == T0 && ((*p_c)[j-1] == 12 || (*p_c)[j-1] == 14 || (*p_c)[j-1] == 22))))
+			reason = "a field of an expression would be empty";
+		if(reason != NULL) break;
+		(*p_c)[j++] = m; (*p_c)[j++] = p;
+		}
+	if(reason == NULL && level != 0) reason = "serial tools make its braces unbalanced"; // Seen only with tools at the end of a field
+	free(stack);
+	if(p_serial != NULL) MyDisposeHandle((Handle*)&p_serial);
+	if(reason != NULL) {
+		if((found || serial) && !told) BPPrintMessage(0,odWarning,"=> Setting « Write notes as played » is ignored for this item, because %s\n",reason);
+		if(found || serial) told = TRUE;
+		MyDisposeHandle((Handle*)&p_c);
+		return(OK);
+		}
+	(*p_c)[j++] = TEND; (*p_c)[j++] = TEND;
+	if(RemoveRedundantBraces(&p_c,maxlevel) != OK) {
+		MyDisposeHandle((Handle*)&p_c);
+		return(ABORT);
+		}
+	(*pp_b) = p_c;
+	return(OK);
+	}
+
+
+int RemoveRedundantBraces(tokenbyte ***pp_a,int maxlevel) {
+	// 2026-12-29 Setting "Write notes as played": removes the braces of an expression that is the whole content of a field,
+	// e.g. {{{A B}}} -> {A B}, {{A,B}} -> {A,B} and {{A B},C} -> {A B,C}, so that durations and the scope of controls are unchanged.
+	// Not {{A,B},C}, nor {{_rest A},B C}, whose undetermined rest would get its duration from another field,
+	// nor {A B,{_tempo(3/2) C}}, since a tempo in a field changes the durations relative to the other fields - by Claude
+	typedef struct {
+		unsigned long start;	// position of '{'
+		int fields,keep,marked,alone;	// number of fields; undetermined rest, tempo or number found; tempo marker found; TRUE if '{' starts a field
+		} t_brace;
+	t_brace *stack;
+	tokenbyte m,p,mm,pp;
+	unsigned long i,j;
+	int level,changed,remove,marker,k;
+
+	if((stack=(t_brace*) malloc((maxlevel + 1) * sizeof(t_brace))) == NULL) return(ABORT);
+	do {
+		changed = FALSE;
+		level = 0;
+		for(i = ZERO; ; i += 2L) {
+			m = (**pp_a)[i]; p = (**pp_a)[i+1];
+			if(m == TEND && p == TEND) break;
+			if(m == T43 && level > 0) stack[level].keep = TRUE;	// _tempo()
+			marker = (m == T0 && (p == 11 || p == 21 || p == 24 || p == 25));
+			if(m == T1 || marker) {
+				// A number or a tempo marker (e.g. /2) also fixes the durations of the enclosing fields ("Conflicting field duration").
+				// Braces containing a tempo marker are never removed
+				for(k = 1; k <= level; k++) {
+					stack[k].keep = TRUE;
+					if(marker) stack[k].marked = TRUE;
+					}
+				}
+			if(m != T0) continue;
+			if(p == 12 || p == 22) {
+				if(++level > maxlevel) break;
+				stack[level].start = i;
+				stack[level].fields = 1;
+				stack[level].keep = stack[level].marked = FALSE;
+				stack[level].alone = (level > 1 && (**pp_a)[i-2] == T0
+					&& ((**pp_a)[i-1] == 12 || (**pp_a)[i-1] == 22 || (**pp_a)[i-1] == 14));
+				}
+			else if(p == 14 && level > 0) stack[level].fields++;
+			else if(p == 17 && level > 0) stack[level].keep = TRUE;	// _rest
+			else if((p == 13 || p == 23) && level > 0) {
+				remove = FALSE;
+				mm = (**pp_a)[i+2]; pp = (**pp_a)[i+3];
+				if(stack[level].alone && !stack[level].marked && mm == T0) {
+					if(pp == 13 || pp == 23)
+						remove = (stack[level-1].fields == 1 || (stack[level].fields == 1 && !stack[level].keep));
+					else if(pp == 14)
+						remove = (stack[level].fields == 1 && !stack[level].keep);
+					}
+				if(remove) {	// Marked with T0 0, which is not used by any symbol
+					(**pp_a)[stack[level].start+1] = 0;
+					(**pp_a)[i+1] = 0;
+					changed = TRUE;
+					if(stack[level-1].fields == 1) {	// Its content is now that of the enclosing expression
+						stack[level-1].fields = stack[level].fields;
+						stack[level-1].keep = stack[level].keep;
+						}
+					}
+				level--;
+				}
+			}
+		if(changed) {
+			for(i = j = ZERO; ; i += 2L) {
+				m = (**pp_a)[i]; p = (**pp_a)[i+1];
+				if(m == T0 && p == 0) continue;
+				(**pp_a)[j++] = m; (**pp_a)[j++] = p;
+				if(m == TEND && p == TEND) break;
+				}
+			}
+		} while(changed);
+	free(stack);
+	return(OK);
 	}
 
 

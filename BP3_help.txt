@@ -941,6 +941,27 @@ Transposes notes 'x' semitones higher in the remaining part of the sequence.
     will produce the same output as:
        _transpose(-10) A3 _transpose(-8) D4
 • _transpose(Kx) is no longer licit.
+### Write notes as played
+A setting for grammars whose output is a Bol Processor score (BP data file).
+• When it is on, "_transpose(x)" and "_keyxpand(p,x)" are applied to the notes and
+    no longer appear in the score. For instance,
+        _transpose(-12) {_transpose(2) A3 _transpose(4) D4}
+    is written
+        {B2 F#3}
+• Serial tools ("_retro", "_rotate(x)", "_rndseq", "_ordseq"...) are applied as well:
+        _retro A3 B3 C4 D4
+    is written
+        D4 C4 B3 A3
+• Useless braces are removed: "{{{D3 E4}}}" is written "{D3 E4}".
+• Rests are made undetermined when their durations stay the same:
+        {A4 B4 C5 D5, E4 1/2 F4 1/2 G4}
+    is written
+        {A4 B4 C5 D5, E4 _rest F4 _rest G4}
+    This is done by the interface, not by the console run from a terminal.
+• The sound is the same. Other performance controls are kept.
+• An item is written unchanged, with a message, if transposed or expanded parts contain
+    sound-objects or variables, or if it contains "_transposestep" or "_transposecont",
+    or both serial tools and variables.
 ### _transposecont [Performance control]
 Following "_transposecont", "_transpose(x)" values are interpolated.
 • Try for instance:
