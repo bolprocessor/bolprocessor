@@ -235,6 +235,10 @@ A structure of "sound-objects" represented as a "polymetric expression".
        /8 {C3_ _ _ _ _ _ _ D3_ _ _ _ _ _ _ B2_ _ _ _ _ _ _,
                                      -_ _ C4_ _ _ _ _ D4_ _ _ _ _ -_ _ B3_ _ _ _ _}
    in which each rest has a duration of 1/2 beats.
+• Scores imported from MIDI files, or transcribed from captured MIDI data, are minimised:
+   rests whose durations can be calculated are written as undetermined rests.
+   The durations of notes do not change.
+   Read https://bolprocessor.org/importing-midifiles/
 • Read https://bolprocessor.org/polymetric-structure/#undetermined-rests
 ### Period notation
 • Periods are used to indicate 'beats', i.e. sequences of "sound-objects" that are
@@ -653,6 +657,7 @@ If microtonal scales have been defined in the ‘-to’ Tonality resource file, 
 • "blockkey" specifies the key of the note whose frequency should always match equal-temperament. For instance, if blockkey = 69 then 'A4' will stick to diapason (A4 frequency). Default value of 'blockkey' is stored in the settings.
 • If blockkey is 0 in a _scale() statement, it is set to its value found in the settings, or by default 60.
 • In a _scale() statement, blockkey may be specified as a note, e.g. 'G4', instead of a key number. Beware of using the same note convention as in the grammar...
+• A note that does not exist in the scale, e.g. 'ga4' in a scale containing sa rek gak ma# pa dhak ni, is an error: the item is not played.
 • _scale(0,blockkey) will reset the scale to equal-tempered, in which case 'blockkey' is irrelevant.
 • Values of 'scale' and 'blockkey' are carried through fields of polymetric expressions and not influenced by _chan() 
 ### MIDI format
