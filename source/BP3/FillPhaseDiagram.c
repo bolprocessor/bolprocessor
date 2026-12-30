@@ -1797,7 +1797,16 @@ int FillPhaseDiagram(tokenbyte ***pp_buff,long* p_numberobjects,unsigned long *p
 				currentparameters.seed = p;
 				break;
 			case T45:	// Capture input MIDI stream _capture()
-				if(Interactive) {
+				if(CsoundRT) {
+					// 2026-12-30 Real-time Csound, SuperCollider and OSC: events are recorded by sendMIDIEvent() only while notes are sent to MIDI,
+					// so the capture file contained only its header. It is no longer created - by Claude
+					static int said_capture = FALSE;
+					if(p > 0 && !said_capture) {
+						BPPrintMessage(1,odError,"=> _capture(%d) is ignored: MIDI events are only captured in real-time MIDI, not in real-time Csound, SuperCollider or OSC\n",p);
+						said_capture = TRUE;
+						}
+					}
+				else if(Interactive) {
 					currentparameters.capture = p;
 					if(trace_capture) BPPrintMessage(1,odInfo,"👉 Found CaptureSource = %d\n",p);
 					CapturePtr = CreateCaptureFile(CapturePtr);

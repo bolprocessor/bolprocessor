@@ -684,7 +684,7 @@ Sets the random generator's seed to 'x' and resets the random sequence.
 • Related topics: "_randomize", "Randomize", "Reset random sequence", "Set random seed",
     "Seed for randomization".
 ### _capture(x) [Performance control]
-In real-time MIDI, if Interactive mode is on, _capture(x) sets the machine to record incoming MIDI events and store them in a "capture" file. Parameter 'x' (range 1 to 127) is an arbitrary flag indicating the source. The command _capture(0) ends the capture.
+In real-time MIDI, if a MIDI input is connected, _capture(x) sets the machine to record the notes it plays and the incoming MIDI events, and store them in a "capture" file. Nothing is recorded in the other output formats (a warning is shown in real-time Csound, SuperCollider and OSC). Parameter 'x' (range 1 to 127) is an arbitrary flag indicating the source. The command _capture(0) ends the capture.
 Read explanations: https://bolprocessor.org/capture-midi-input/
 ### _script(scriptline) [Performance control]
 The script line will be executed at "performance time".

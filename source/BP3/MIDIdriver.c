@@ -1634,7 +1634,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 					midiData2[1] = pitchBendLSB;  // Pitch Bend LSB
 					midiData2[2] = pitchBendMSB;  // Pitch Bend MSB
 			//      BPPrintMessage(0,odInfo,"• pitchBendValue channel %d: %d = %d %d %d\n",channel,pitchBendValue,(int)midiData2[0],(int)midiData2[1],(int)midiData2[2]);
-					sendMIDIEvent(kcurrentinstance,0,OUTmidi,0,midiData2,3,time);
+					sendMIDIEvent(INPUT_BEND_INSTANCE,0,OUTmidi,0,midiData2,3,time);
 					}
 				}
 			}
@@ -1712,7 +1712,9 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 					}
 				}
 			}
-		if(!pb2_done && !note2_done && !ctrl2_done && !press2_done && CaptureSource > 0) {
+		// 2026-12-30 Only events received from the input, and the pitchbends tuning them. Messages sent by BP3 without an instance (controllers reset
+		// at the end of the performance, AllNotesOff, ticks of a time base) were recorded as received, and those of channel 1 sent on channel 2 - fixed by Claude
+		if((direction == INmidi || kcurrentinstance == INPUT_BEND_INSTANCE) && !pb2_done && !note2_done && !ctrl2_done && !press2_done && CaptureSource > 0) {
 			if(!MIDImicrotonality && channel == 0) {
 				channel = 1; midiData[0]++;
 				}
