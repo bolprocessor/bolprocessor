@@ -735,7 +735,8 @@ int SetVariation(tokenbyte targettoken,CurrentParameters **p_deftcurrentparamete
 							&& tableisbeingbuilt && !tablemade && !forgetmakingtable && t.point != NULL) {
 						if(targettokenfoundafterobject > 0 && followedwithgap) {
 							(*(t.point))[t.imax].i = itable;
-							(*(t.point))[t.imax].value = 0.; // The last value is not yet known, see "found following object" below
+							(*(t.point))[t.imax].value = oldv; // The last value is not yet known, see "found following object" below
+							if(iobjmem == -1) iobjmem = itargettoken; // 2026-12-30 The structure starts here: a value found after it gives the end value, see MORE - by Claude
 							tableisbeingbuilt = FALSE;
 							tablemade = TRUE;
 							(t.imax)++;
@@ -880,12 +881,10 @@ int SetVariation(tokenbyte targettoken,CurrentParameters **p_deftcurrentparamete
 					if(targettokenfoundafterobject > 0 && followedwithgap) {
 						if(trace_set_variation) BPPrintMessage(0,odInfo,"targettokenfoundafterobject > 0 && followedwithgap, itable = %.2f\n",itable);
 						(*(t.point))[t.imax].i = itable;
-						// The last value is not yet known
-						(*(t.point))[t.imax].value = 0.; // zero is default (fixed by BB 10 Nov 2020)
-						// Probably this fixed a bug in -gr.vina3 ending with _fixed(slide)
-						// but missing the final value of "slide"
-						// $$$ However this might be the default value of this parameter…
-						// (*((*p_CsInstrument)[j].paramlist))[ip].defaultvalue
+						// The last value is not yet known: it will be set if another value is found later (see MORE below), otherwise the last value given is kept.
+						// 2026-12-30 It was 0 by default (BB 10 Nov 2020), so that in "_volumecont _volume(20) C4 _ _volume(120) _ D4" the volume
+						// fell from 120 to 0 at the end of C4, and a pitchbend to the bottom of its range - fixed by Claude
+						(*(t.point))[t.imax].value = oldv;
 						tableisbeingbuilt = FALSE;
 						tablemade = TRUE;
 						(t.imax)++;

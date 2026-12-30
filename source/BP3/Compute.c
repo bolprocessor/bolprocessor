@@ -805,11 +805,8 @@ MORE:
 			goto QUIT;
 			}
 	//	BPPrintMessage(0,odInfo,"\nfoundone = %d, UseEachSub = %d, DisplayItems = %d, PlaySelectionOn =%d\n",foundone,UseEachSub,DisplayItems,PlaySelectionOn);
-		int done_print = FALSE;
 		if(UseEachSub && foundone && !PlaySelectionOn && DisplayItems) {
 			datamode = DisplayMode(pp_b,&ifunc,&hastabs);
-			long length = LengthOf(pp_b);
-		//	BPPrintMessage(0,odError,"Subst ItemNumber = %d length = %ld datamode = %d hastabs = %d ifunc = %d\n",ItemNumber,length,datamode,hastabs,ifunc);
 			if(TraceProduce && !TraceDetail) {
 				if(NumberCharsTrace < MAXCHARTRACE) {
 					hastabs = FALSE; // 2026-04-12
@@ -821,28 +818,8 @@ MORE:
 					NumberCharsTrace += 20;
 					}
 				}
-			if(NumberCharsData < MAXCHARDATA) {
-				if(changed && BalancedPoly(pp_b)) { // 2026-03-31
-					ItemNumber++;
-					if((MaxItemsProduce > 0) && ItemNumber > MaxItemsProduce) {
-						BPPrintMessage(1,odInfo,"👉 %ld items have been produced\n",(long)(ItemNumber - 1L));
-						rep = OK;
-						goto QUIT;
-						}
-					hastabs = FALSE; // 2026-04-12
-					// BPPrintMessage(1,odInfo,"@@@ PrintWorkString()\n");
-					SeparateItems();
-					if((rep=PrintWorkString(datamode && hastabs,OutputWindow,hastabs,ifunc,pp_b)) != OK) {
-						BPPrintMessage(0,odError,"=> Error calling PrintWorkString(2) in Compute.c\n");
-						goto QUIT;
-						}
-					Print(OutputWindow,"\n");
-					if(SplitLines && outPtr == NULL) Print(OutputWindow,"\n");
-					done_print = TRUE;
-					NumberCharsData += 20;
-					}
-				}
-		//	if(length > 0) BPPrintMessage(1,odInfo,"\n");
+			// 2026-12-30 The string of B, incomplete until the substitution is over, was also written to the output text and counted as an item,
+			// though it was never played. Only the complete strings, those played, are now written (see below) - fixed by Claude
 			}
 		if(!halt && (leftpos = NextPos(pp_a,pp_b,&lastpos,&incmark,leftpos,1)) > -1L) {
 			// Skip next symbol and retry
@@ -858,17 +835,24 @@ MORE:
 			}
 		lastpos = leftpos = ZERO; incmark = 0;
 		if(UseEachSub) {
-			if(foundone && !PlaySelectionOn && DisplayItems) {
-				datamode = DisplayMode(pp_a,&ifunc,&hastabs);
-			//	BPPrintMessage(0,odInfo,"OutputWindow\n");
-			//	BPPrintMessage(0,odError,"ItemNumber = %d datamode = %d hastabs = %d ifunc = %d\n",ItemNumber,datamode,hastabs,ifunc);
-				if(!done_print && changed && NumberCharsData < MAXCHARDATA) {
-					ItemNumber++;
-					if((MaxItemsProduce > 0) && ItemNumber > MaxItemsProduce) {
-						BPPrintMessage(1,odInfo,"👉 %ld items have been produced\n",(long)(ItemNumber - 1L));
-						rep = OK;
-				//		goto QUIT;
-						}
+			// 2026-12-30 The strings written are those played, and each one is counted once: with a MIDI file, a Csound score or an event list
+			// MakeSound() does it when playing. No limit in real time. When a single item is produced, its final string is always kept - fixed by Claude
+			int in_file = (WriteMIDIfile || OutCsound || EventListOn);
+			int limited = (MaxItemsProduce > 0 && !rtMIDI && (!CsoundRT || CsRTDumpName != NULL));
+			int within_limit = TRUE;
+			if(foundone && !SkipFlag && changed && limited && !PlaySelectionOn) {
+				if(Improvize && ItemNumber >= MaxItemsProduce) {
+					BPPrintMessage(1,odInfo,"👉 %ld items have been produced\n",(long)ItemNumber);
+					Improvize = FALSE;
+					rep = ABORT;
+					goto QUIT;
+					}
+				if(!Improvize && ItemNumber >= (MaxItemsProduce - 1L)) within_limit = FALSE;
+				}
+			if(foundone && !SkipFlag && changed && within_limit && !PlaySelectionOn && DisplayItems) {
+				if(!in_file) ItemNumber++;
+				if(NumberCharsData < MAXCHARDATA) {
+					datamode = DisplayMode(pp_a,&ifunc,&hastabs);
 					hastabs = FALSE; // 2026-04-12
 					SeparateItems();
 					if((rep = PrintWorkString(datamode && hastabs,OutputWindow,hastabs,ifunc,pp_a)) != OK) {
@@ -879,9 +863,8 @@ MORE:
 					if(SplitLines && outPtr == NULL) Print(OutputWindow,"\n");
 					NumberCharsData += 20;
 					}
-			//	BPPrintMessage(0,odError,"@\n");  // odError to force printing if Improvize
 				}
-			if(foundone && !SkipFlag && changed) { // "changed" 2026-03-31
+			if(foundone && !SkipFlag && changed && within_limit) { // "changed" 2026-03-31
 				if((p_c = (tokenbyte**)
 					GiveSpace((Size) MyGetHandleSize((Handle)*pp_b))) == NULL) {
 					rep = ABORT;

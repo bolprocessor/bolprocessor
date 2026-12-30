@@ -352,6 +352,10 @@ int ProduceItems(int w,int repeat,int template,tokenbyte ***pp_start) {
 				}
 			}
 		else if(rtMIDI && !WriteMIDIfile && !OutCsound && !EventListOn) ItemNumber++;
+		else if(UseEachSub && !rtMIDI && (!CsoundRT || CsRTDumpName != NULL) && (MaxItemsProduce > 0) && ItemNumber >= MaxItemsProduce) {
+			// 2026-12-30 The strings played after each substitution (see ComputeInGram()) have reached the limit: the final one would be written without being played - by Claude
+			goto MAKE; // It stops there
+			}
 		
 		if(SkipFlag) goto MAKE;
 		if(!PlaySelectionOn && DisplayItems) {

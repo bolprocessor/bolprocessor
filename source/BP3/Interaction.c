@@ -310,7 +310,10 @@ int ApplyInteraction(void) {
 		BPPrintMessage(0,odInfo,"👉 Interaction file « %s »: %d instruction(s) set",FileName[wInteraction],set);
 		if(ignored > 0) BPPrintMessage(0,odInfo,", %d ignored",ignored);
 		BPPrintMessage(0,odInfo,"\n");
-		if(!rtMIDI) BPPrintMessage(0,odInfo,"👉 These interactions only act on MIDI messages received in real time (MIDI input)\n");
+		// 2026-12-30 With OSC input (option "--osc-in"), OSC messages perform these tasks without any MIDI input - fixed by Claude
+		if(!rtMIDI && !OSCInputOn()) BPPrintMessage(0,odInfo,"👉 These interactions only act on messages received in real time (MIDI input or OSC input)\n");
+		// 2026-12-30 "Compute while playing" has no effect in real-time Csound, SuperCollider and OSC (CsoundRT), where each item is computed once the lines of the previous one have been sent - fixed by Claude
+		else if(CsoundRT) BPPrintMessage(0,odInfo,"👉 Changes of parameters (K1, K2...) and tempo made by keys and controllers are heard in the next item\n");
 		else if(ComputeWhilePlay) BPPrintMessage(0,odInfo,"👉 “Compute while playing” is on: items may be made long before they are heard, and so are the changes made by the keys and controllers. For a prompt response, turn it off and set a short “Max advance time” (e.g. 1 second)\n");
 		}
 
