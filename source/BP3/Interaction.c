@@ -351,6 +351,7 @@ int AddKeyWait(int key,int chan,unsigned long time) {
 	(*p_INscript)[j].chan = chan;
 	(*p_INscript)[j].scriptline = 97;
 	(*p_INscript)[j].time = time;
+	(*p_INscript)[j].order = EventOrder; (*p_INscript)[j].itemorder = ItemEventOrder; (*p_INscript)[j].waiting = FALSE; // 2026-12-30
 	if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"[%d] Waiting for key = %d chan = %d at time = %lu ms\n",j,key,chan,time / 1000L);
 	return(OK);
 	}
@@ -437,7 +438,9 @@ int OnKeyExecute(void) {
 		if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"👉 Key received: executing « %s »\n",*((*p_Script)[x]));
 		{ char text[200]; snprintf(text,sizeof(text),"Executing « %s »",*((*p_Script)[x])); InteractionReceived(text,FALSE); } // 2026-12-04 Shown in the window of the performance - Claude
 		jdummy = 0L;
+		ScriptReceived = TRUE; // 2026-12-30 See CsRTMidiMessage()
 		r = ExecScriptLine(NULL,wScript,FALSE,TRUE,(*p_Script)[x],jdummy,&jdummy,&idummy,&idummy);
+		ScriptReceived = FALSE;
 		if(r == ABORT || r == EXIT) break;
 		r = OK;
 		}

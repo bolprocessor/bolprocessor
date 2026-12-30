@@ -686,7 +686,9 @@ EXECUTE:
 	p_line = NULL;
 	if(MystrcpyStringToHandle(&p_line,text) != OK) return;
 	jdummy = 0L;
+	ScriptReceived = TRUE; // 2026-12-30 See CsRTMidiMessage()
 	r = ExecScriptLine(NULL,wScript,FALSE,TRUE,p_line,jdummy,&jdummy,&idummy,&idummy);
+	ScriptReceived = FALSE;
 	MyDisposeHandle((Handle*) &p_line);
 	if(Panic || EmergencyExit) return; // stop() will end the performance
 	if(r != OK) {

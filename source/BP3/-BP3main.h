@@ -54,6 +54,7 @@ int EmergencyExit,FixedMaxQuantization,TraceMemory,
 	EventState,Beta;
 int MIDIsetUpTime;  // Time needed to set-up MIDI driver (ms)
 int MIDIsyncDelay;  
+int ScriptReceived = FALSE; // 2026-12-30 TRUE while an instruction received by MIDI or OSC is executed
 int FirstNoteOn;
 int LoadedScript;
 int Jmessage;
@@ -67,6 +68,8 @@ long ExpectedEndTime;
 long ChunkEndTime; // Date (ms) of the end of the previous chunk, where the next chunk of the item starts // Expected date (ms) of the end of the real-time MIDI performance, -1 if unknown
 UInt64 FirstEventTime;
 MIDI_Event* eventStack;
+volatile int PerformanceStopped = FALSE; // 2026-12-30 The performance is stopped by a wait or a pause, whose duration is not yet counted, see WaitCanEnd()
+unsigned long EventOrder = 0L,ItemEventOrder = 0L; // 2026-12-30 Number of events stacked by SendToStack(), and its value at the start of the current item (MakeSound())
 size_t MaxMIDIMessages;
 
 // FSSpec **p_TempFSspec;

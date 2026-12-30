@@ -66,7 +66,8 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
 • Interaction files act on the MIDI messages received from the MIDI input of the project.
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#interaction-files-in
 • Changes of parameters are only heard in items produced after them. To hear them
-    quickly, uncheck "Compute while playing" and set a short "Max advance time".
+    quickly, uncheck "Compute while playing" and set a short "Max advance time"
+    (see "Compute while playing").
 • In real-time Csound, SuperCollider and OSC, a controller may set the volume of an
     instrument at once, like a fader, also on the notes sounding:
         IN Volume instrument 1 = controller #48 channel 1
@@ -807,7 +808,7 @@ Sets current Csound instrument to x.
 ### _part(x) [Performance control]
 Sets current part of code to x.
 • A part is generally sent to specific MIDI instrument(s), as instructed by the MIDI output filters on the interface.
-• Range of x is 1..12
+• Range of x is 1..30
 • Read https://bolprocessor.org/real-time-midi/#the-part-command
 ### _vel(x) [Performance control]
 Sets velocity of following "sound-object" to x.
@@ -1067,6 +1068,18 @@ Resets switches, pitch benders, modulation, channel pressure, panoramic and volu
 Resets weights in grammar to original values before producing a new item.
 ### Reset rule flags
 Resets "flags" in grammar to 'zero' before producing a new item.
+### Compute while playing [Settings]
+In real-time MIDI, music is computed in advance and its MIDI events wait on a stack until their dates.
+• If this option is checked (the default), "Max advance time" is ignored. The computation goes on until about
+    950 events are waiting, then it stops until half of them have been sent, and starts again.
+    The advance is therefore a number of events, not a time: long in sparse music, short in dense music.
+• If it is not checked, no event is computed more than "Max advance time" seconds before its date.
+    The limit of 950 events still applies. If "Max advance time" is 0, the option is turned on again.
+• Use a short "Max advance time" (e.g. 1 second) to hear quickly the changes of parameters during an improvisation.
+• These settings have no effect in real-time Csound, SuperCollider and OSC, where each item is computed
+    once the previous one has been sent.
+Read https://bolprocessor.org/real-time-midi/#computation-ahead
+
 ### Non-stop improvize
 Allows BP3 to produce unlimited number of items with the same grammar.
 ### Cyclic play

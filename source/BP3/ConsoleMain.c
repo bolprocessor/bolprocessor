@@ -130,7 +130,7 @@ int main (int argc, char* args[]) {
 	TraceMIDIinteraction = FALSE;
 	MIDIcapture = FALSE;
 	TimeStopped = Oldtimestopped = 0L;
-	MIDIsyncDelay = 380; // ms default value
+	MIDIsyncDelay = 0; // ms default value. 2026-12-30 It was 380, which compensated an error of MaybeWait() - by Claude
 	DisplayItems = FALSE;
 	OutputDir[0] = '\0';
 
@@ -2284,7 +2284,7 @@ int StopWaiting(int key,char ch) {
 		if(key == Continue && ((*p_INscript)[j]).scriptline != 66) continue;
 		if(key == Stop && ((*p_INscript)[j]).scriptline != 128) continue;
 		thisscripttime = ((*p_INscript)[j]).time + TimeStopped;
-		if(key == ((*p_INscript)[j]).key && time_now >= thisscripttime) {
+		if(key == ((*p_INscript)[j]).key && WaitCanEnd(j,time_now >= thisscripttime)) {
 			if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"[%d] Good real-time message %d, time_now = %ld ms\n",j,key,time_now/1000L);
 			StopPlay = FALSE;
 			// 2026-12-04 Shown in the window of the performance - Claude

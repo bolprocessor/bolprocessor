@@ -426,6 +426,7 @@ int ExecScriptLine(char*** p_keyon,int w,int check,int nocomment,char **p_line,l
 				} */
 			// Reset the sizes of argument handles
 		//	if(TraceMIDIinteraction) BPPrintMessage(0,odError,"Done setting script #%d (out of %ld) [%d] with %d args\n",i,(long)MaxScriptInstructions,(*h_ScriptIndex)[i],ScriptNrArg(i));
+			if(r != OK && check && ((*h_ScriptIndex)[i] == 83 || (*h_ScriptIndex)[i] == 84)) goto ERR; // 2026-12-30 Incorrect data of "MIDI decimal/hexa send": r is overwritten below - by Claude
 			if(check) {
 				for(j=0; j < ScriptNrArg(i); j++) {
 					h = (Handle) (*(ScriptLine.arg))[j];

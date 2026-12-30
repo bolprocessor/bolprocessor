@@ -214,10 +214,10 @@ int CreateEventScript(char *x,int quick) {
 			my_sprintf(Message,"This script instruction is not valid: « %s »\n",x);
 			Print(wTrace,Message);
 			BPPrintMessage(0,odError,Message);
-			Jscriptline--;
-			h = (Handle) (*p_Script)[Jscriptline];
+			h = (Handle) (*p_Script)[Jscriptline]; // 2026-12-30 Read before decreasing Jscriptline: the previous instruction was deleted - fixed by Claude
 			MyDisposeHandle(&h);
 			(*p_Script)[Jscriptline] = NULL;
+			Jscriptline--;
 			return(ABORT);
 			}
 		else {

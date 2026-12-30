@@ -168,7 +168,7 @@ int Notify(char* message,int up) { // Doesn't work on Mac because of authorisati
 	char command[1024];
 	// Simplified AppleScript command without extra dialog properties
 	snprintf(command,sizeof(command), 
-		"osascript -e 'display notification \"%s\" with title \"BP3:\"'", message);
+		"osascript -e 'display notification \"%s\" with title \"BP3:\"' >/dev/null 2>&1 &", message); // 2026-12-30 In the background: waiting for it (0.25 to 0.7 s) delayed the performance - fixed by Claude
 	system(command);
 	#elif defined(__linux__)
 	if(up) {

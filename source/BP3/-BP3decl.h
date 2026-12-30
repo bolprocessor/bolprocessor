@@ -44,6 +44,7 @@ extern long NumberMessages;
 extern int EmergencyExit,FixedMaxQuantization,
 	TraceMemory,EventState,Beta;
 extern int MIDIsetUpTime,MIDIsyncDelay;
+extern int ScriptReceived;
 extern int LoadedScript,PrototypesLoaded;
 extern int Jmessage;
 
@@ -418,6 +419,8 @@ extern int WarnedBlockKey,WarnedRangeKey;
 
 extern size_t MaxMIDIMessages;
 extern MIDI_Event* eventStack;
+extern unsigned long EventOrder,ItemEventOrder;
+extern volatile int PerformanceStopped;
 extern long eventCount, eventCountMax;
 extern UInt64 initTime;
 extern long ExpectedEndTime,ChunkEndTime;

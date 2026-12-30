@@ -48,6 +48,7 @@ FILE* CreateCaptureFile(FILE*);
 int MIDIflush(int,int);
 UInt64 getClockTime(void); // Microseconds, 64 bits on all systems (unsigned long has 32 bits on Windows)
 int MaybeWait(unsigned long);
+int WaitCanEnd(int,int);
 int Notify(char*,int);
 
 int FormatMIDIstream(MIDIcode**,long,MIDIcode**,int,long,long*,int);
@@ -650,6 +651,7 @@ unsigned long CsRTScriptTime(void);
 void CsRTMidiNote(int key,int chan,int instance,double date);
 int CsRTMidiTicksOn(void);
 void CsRTMidiTick(int key,int chan,int velocity,double date);
+void CsRTMidiMessage(MIDI_Event*,double);
 void CsRTNoteInfo(int key,int chan,int velocity);
 void InstrumentControlReset(void);
 int InstrumentRangeLine(const char* line,int verbose);
@@ -689,6 +691,7 @@ int AcceptEvent(int,int);
 int PassInEvent(int,int);
 int PassOutEvent(int,int);
 int SendMIDIstream(int,char**,int);
+int SendSysExMessage(int);
 int WaitABit(long);
 // int CheckMIDIbytes(int);
 void strip_newline(char*);

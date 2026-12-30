@@ -1477,9 +1477,16 @@ int ListenToEvents() {
 	}
 
 // 2026-12-17 A SysEx message sent to the controller outputs (ControllerOutput[], see PadGroups.c), e.g. the request of the positions of the faders
+static int SysExSkipsOutput(int index,int controllers) {
+	if(MIDIoutputMissing[index]) return(TRUE);
+	if(controllers == TRUE) return(!ControllerOutput[index]);
+	if(PadLightOutput[index]) return(TRUE);
+	return(controllers == FILTERED_OUTPUTS && !PassOutEvent(SystemExclusive,index));
+	}
+
 int SendSysExToOutputs(unsigned char* data,int length,int controllers) {
 	// To the controllers or, if 'controllers' is FALSE, to the other outputs (2026-12-29, MIDI Show Control, see DMX.c), i.e. all those that don't
-	// light pads. Returns the number of outputs
+	// light pads. With FILTERED_OUTPUTS, only to those whose filter accepts SysEx messages (2026-12-30, SendMIDIstream()). Returns the number of outputs
 	int index, n = 0;
 	if(data == NULL || length < 2) return(0);
     #if defined(__APPLE__)
@@ -1489,7 +1496,7 @@ int SendSysExToOutputs(unsigned char* data,int length,int controllers) {
 		packet = MIDIPacketListAdd(packetList,sizeof(buffer),packet,0,(ByteCount) length,(const Byte*) data);
 		if(packet == NULL) return(0);
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
-			if((controllers ? !ControllerOutput[index] : PadLightOutput[index]) || MIDIoutputMissing[index]) continue;
+			if(SysExSkipsOutput(index,controllers)) continue;
 			MIDISend(MIDIoutPort,MIDIoutputdestination[index],packetList);
 			n++;
 			}
@@ -1499,7 +1506,7 @@ int SendSysExToOutputs(unsigned char* data,int length,int controllers) {
 			MIDIHDR midiHdr;
 			HMIDIOUT h;
 			int t;
-			if((controllers ? !ControllerOutput[index] : PadLightOutput[index]) || MIDIoutputMissing[index] || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
+			if(SysExSkipsOutput(index,controllers) || (h = hMIDIout[MIDIoutput[index]]) == NULL) continue;
 			memset(&midiHdr,0,sizeof(MIDIHDR));
 			midiHdr.lpData = (LPSTR) data;
 			midiHdr.dwBufferLength = midiHdr.dwBytesRecorded = length;
@@ -1512,7 +1519,7 @@ int SendSysExToOutputs(unsigned char* data,int length,int controllers) {
 		if(Seq_handle == NULL) return(0);
 		for(index = 0; index < MaxOutputPorts && index < MAXPORTS; index++) {
 			snd_seq_event_t ev;
-			if((controllers ? !ControllerOutput[index] : PadLightOutput[index]) || MIDIoutputMissing[index] || Out_port[index] < 0) continue;
+			if(SysExSkipsOutput(index,controllers) || Out_port[index] < 0) continue;
 			snd_seq_ev_clear(&ev);
 			snd_seq_ev_set_subs(&ev);
 			snd_seq_ev_set_direct(&ev);
@@ -1871,7 +1878,11 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 				ev.type = SND_SEQ_EVENT_STOP;
 				if(TraceMIDIinteraction) snprintf(Message,sizeof(Message),"👉 Sent STOP");
 				break;
-				// There is no direct handling for Active Sensing and Timing Clock in the ALSA sequencer
+			case 0xF6: case 0xF8: case 0xFE: case 0xFF: // 2026-12-30 Tune request, timing clock, active sensing, reset (SendMIDIstream()) - by Claude
+				snd_seq_ev_set_fixed(&ev);
+				ev.type = (status == 0xF6) ? SND_SEQ_EVENT_TUNE_REQUEST : ((status == 0xF8) ? SND_SEQ_EVENT_CLOCK : ((status == 0xFE) ? SND_SEQ_EVENT_SENSING : SND_SEQ_EVENT_RESET));
+				if(TraceMIDIinteraction) snprintf(Message,sizeof(Message),"👉 Sent MIDI message %d",(int)status);
+				break;
 			default:
 				if(trace_all_interactions) BPPrintMessage(0,odError,"=> Unsupported MIDI message  %d %d %d\n", status, key, value);
 				return;

@@ -257,6 +257,11 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 		case 192:	// MIDI send Stop
 	//		if(wind == wInteraction || wind == wGlossary) return(MISSED);
 			if(check) return(OK);
+			if(instr != 17 && CsoundRT && rtMIDI && ScriptReceived) { // 2026-12-30 Received by MIDI or OSC: sent at once, not at the end of the item, as in CsRTMidiMessage() - by Claude
+				unsigned char midiData[4] = {(instr == 190) ? Start : ((instr == 191) ? Continue : Stop),0,0,0};
+				sendMIDIEvent(-1,0,OUTmidi,0,midiData,1,0);
+				break;
+				}
 			if(instr == 17) {
 				jj = (*(ScriptLine.intarg))[0];
 				if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"Holding for %ld milliseconds\n",(long)jj);
@@ -913,6 +918,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			((*p_INscript)[j]).chan = 0;
 			((*p_INscript)[j]).scriptline = instr;
 			((*p_INscript)[j]).time = timethisscript; // microseconds
+			((*p_INscript)[j]).order = EventOrder; ((*p_INscript)[j]).itemorder = ItemEventOrder; ((*p_INscript)[j]).waiting = FALSE; // 2026-12-30
 			if(instr == 46) ((*p_INscript)[j]).key = 0; // Wait for Space
 			if(instr == 47) ((*p_INscript)[j]).key = 0; // Wait forever
 			if(instr == 66) ((*p_INscript)[j]).key = Continue;
@@ -1103,7 +1109,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			break;
 		case 83: // MIDI decimal send "decimal data"
 			if(wind == wInteraction || wind == wGlossary) return(MISSED);
-			if(check) return(OK);
+			// 2026-12-30 The data are also checked when compiling (SendMIDIstream() was empty) - fixed by Claude
 			if((p_line=(char**) GiveSpace((Size)MyGetHandleSize((Handle)
 				(*ScriptLine.arg)[0]))) == NULL) return(ABORT);
 			if(MystrcpyHandleToHandle(0,&p_line,(*ScriptLine.arg)[0]) != OK) return(ABORT);
@@ -1112,7 +1118,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			break;
 		case 84: // MIDI hexa send "hexadecimal data"
 			if(wind == wInteraction || wind == wGlossary) return(MISSED);
-			if(check) return(OK);
+			// 2026-12-30 The data are also checked when compiling (SendMIDIstream() was empty) - fixed by Claude
 			if((p_line=(char**) GiveSpace((Size)MyGetHandleSize((Handle)
 				(*ScriptLine.arg)[0]))) == NULL) return(ABORT);
 			if(MystrcpyHandleToHandle(0,&p_line,(*ScriptLine.arg)[0]) != OK) return(ABORT);
@@ -1301,6 +1307,7 @@ int DoScript(int i_script,char*** p_keyon,int wind,int check,int instr,long* p_p
 			((*p_INscript)[j]).chan = (*(ScriptLine.intarg))[1];
 			((*p_INscript)[j]).scriptline = instr;
 			((*p_INscript)[j]).time = timethisscript; // microseconds
+			((*p_INscript)[j]).order = EventOrder; ((*p_INscript)[j]).itemorder = ItemEventOrder; ((*p_INscript)[j]).waiting = FALSE; // 2026-12-30
 			if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"[%d] INscript instruction %d, key = %d chan = %d, time = %lu ms\n",j,instr,(*(ScriptLine.intarg))[0],(*(ScriptLine.intarg))[1],((*p_INscript)[j]).time / 1000L);
 			break;
 		case 98:	// IN Control tempo controller #"0..127" channel "1..16" range "float"
@@ -2068,6 +2075,15 @@ int GetScriptArguments(int k,char** p_args,int istart) {
 				}
 			continue;
 			}
+		if(strcmp(line,"64..95") == 0) { // 2026-12-30 "MIDI switch ON/OFF": this type was not recognised, hence controller 0 instead of the switch - fixed by Claude
+			if(((*(ScriptLine.intarg))[j] = n = GetInteger(YES,(*p_args),&i)) == INT_MAX)
+				goto QUIT;
+			if(n < 64 || n > 95) {
+				Print(wTrace,"\nNumber out of range [64..95]\n");
+				goto QUIT;
+				}
+			continue;
+			}
 		if(strcmp(line,"1..16") == 0) {
 			if(((*(ScriptLine.intarg))[j] = n = GetInteger(YES,(*p_args),&i)) == INT_MAX)
 				goto QUIT;
@@ -2229,7 +2245,14 @@ BADCREATOR:
 					if((*p_Script)[ii] != NULL && Mystrcmp((*p_Script)[ii],&(*p_args)[i]) == 0) {
 						n = ii; break;
 						}
-				if(n < 0) n = CreateEventScript(&(*p_args)[i],TRUE);
+				if(n < 0) {
+					// 2026-12-30 Checking this instruction writes its own arguments in ScriptLine: "IN On C4 channel 1 do MIDI program 77" was assigned to
+					// key 77, and "... do MIDI controller #20 = 33 channel 2" to channel 33, hence refused - fixed by Claude
+					long keymem = (*(ScriptLine.intarg))[0],chanmem = (*(ScriptLine.intarg))[1];
+					n = CreateEventScript(&(*p_args)[i],TRUE);
+					(*(ScriptLine.intarg))[0] = keymem;
+					(*(ScriptLine.intarg))[1] = chanmem;
+					}
 				}
 			else n = CreateEventScript(&(*p_args)[i],FALSE);
 			if(n < 0) {
@@ -2251,6 +2274,7 @@ BADCREATOR:
 			case 85:
 				nospace = FALSE; break;
 			}
+		if((*h_ScriptIndex)[k] == 83 || (*h_ScriptIndex)[k] == 84) nospace = FALSE; // 2026-12-30 "MIDI decimal/hexa send": k is not the number of the instruction, so only the first byte was read - fixed by Claude
 		if((*p_args)[i] == '"') {
 			i++; quote = TRUE;
 			}

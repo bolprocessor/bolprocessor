@@ -146,6 +146,7 @@ typedef struct {
 	long time;
 	unsigned char type,status,data1,data2;
 	int instance,scale;
+	unsigned long order; // 2026-12-30 Serial number given by SendToStack(), see EventBeforeWait()
 	} MIDI_Event, *MIDI_EventPtr;
 
 #define _NOERRORCHECK_	// Needed in <math.h>
@@ -158,6 +159,7 @@ typedef struct {
 #define NORMAL_EVENT 1	// data packed into three low order bytes
 #define NULL_EVENT 2	// no data
 #define TWO_BYTE_EVENT 3	
+#define SYSEX_EVENT 4	// 2026-12-30 System exclusive message number data2 of SysExMessage[], see SendMIDIstream()
 
 // Add extensions for channel definitions as part of the type byte.
 #define PORTA 0
@@ -261,6 +263,7 @@ enum {
 #define MAXNOTBPCASES 10	// cases of non standard BP grammars
 #define MAXCOLOR 11		// predefined colors
 #define MAXTICKS 3		// ticks in time base
+#define FILTERED_OUTPUTS 2	// 2026-12-30 Value of 'controllers' in SendSysExToOutputs()
 #define PAD_LIGHT_INSTANCE -3	// 2026-12-17 'kcurrentinstance' of the lights of pads (PadGroups.c), sent only to the outputs of the lights, see sendMIDIEvent()
 #define INPUT_BEND_INSTANCE -4 // 2026-12-30 Pitchbend sent before a note received, to tune it to a scale (sendMIDIEvent())
 #define TB_TICK_INSTANCE -2	// 2026-11-25 'kcurrentinstance' of the ticks of a time base sent to MIDI, see TimeBase.c and sendMIDIEvent()
@@ -1246,6 +1249,8 @@ struct s_INscripttype {	// Script line executed by MIDI input event
 	int scriptline;
 	unsigned long time;
 	unsigned long duration;
+	unsigned long order,itemorder; // 2026-12-30 Values of EventOrder when this wait was registered and at the start of its item, see EventBeforeWait()
+	int waiting; // 2026-12-30 TRUE once this wait has stopped the performance, see WaitCanEnd()
 	};
 typedef struct s_INscripttype INscripttype;
 

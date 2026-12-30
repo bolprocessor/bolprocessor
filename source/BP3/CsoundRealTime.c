@@ -216,6 +216,8 @@ typedef struct {
 	double time;	// date (seconds) in the score
 	int key, chan, instance;
 	int velocity;	// 0 for the silent notes of CsRTMidiNote(), the velocity of a tick of the time base (CsRTMidiTick())
+	int type;	// 2026-12-30 NORMAL_EVENT for these notes, otherwise a message of a script (CsRTMidiMessage()), whose 'status', 'key' and 'velocity' are the bytes
+	int status;
 	} CsRTMidiEvent;
 
 static CsRTMidiEvent* CsRTMidiQueue = NULL;	// silent MIDI notes waiting for their date, sorted by date (note 22)
@@ -1105,8 +1107,10 @@ int CsRTFlush(int wait) {
 				}
 			CsRTSentSize = 0L;
 			pausestart = getClockTime();
+			PerformanceStopped = TRUE; // 2026-12-30 See WaitCanEnd()
 			while(PausePlay || StopPlay) {
 				if((result = stop(1,"CsRTFlush pause")) != OK) {
+					PerformanceStopped = FALSE;
 					CsRTPanic();
 					return result;
 					}
@@ -1114,6 +1118,7 @@ int CsRTFlush(int wait) {
 				CsRTSleep(20L);
 				}
 			CsRTOrigin += getClockTime() - pausestart;
+			PerformanceStopped = FALSE;
 			// 2026-12-17 A pause before the first line (produce.php starts in pause when MIDI controllers are to be set) is not counted in "first notes sent ... after it started"
 			if(CsRTFirstSent < 0.) CsRTStartClock += getClockTime() - pausestart;
 			}
@@ -1315,6 +1320,11 @@ static int CsRTScripts(void) {
 		if(!CsRTWaitInstruction(instr)) continue;
 		date = (*p_INscript)[j].time;
 		if(date > t) continue;
+		// 2026-12-30 Only the waits due now can end while the performance is stopped, not those of the next items, see WaitCanEnd() - fixed by Claude
+		for(k = j; k <= Jinscript; k++) {
+			if((*p_INscript)[k].chan != -1 && CsRTWaitInstruction((*p_INscript)[k].scriptline) && (*p_INscript)[k].time <= t) (*p_INscript)[k].waiting = TRUE;
+			}
+		PerformanceStopped = TRUE;
 		StopPlay = TRUE;
 		switch(instr) {
 			case 46: WaitForSpace = TRUE; strcpy(Message,"Waiting for a spacebar hit"); break;
@@ -1337,13 +1347,17 @@ static int CsRTScripts(void) {
 		if(waits[0] != '\0' && !rtMIDI && !OSCInputOn() && instr != 46 && instr != 47) strncat(waits," (MIDI input is not active: only STOP can end this wait)",sizeof(waits) - strlen(waits) - 1);
 		ShowWait(waits);
 		while(StopPlay) {
-			if((result = stop(1,"CsRTScripts")) != OK) return result;
+			if((result = stop(1,"CsRTScripts")) != OK) {
+				PerformanceStopped = FALSE;
+				return result;
+				}
 			CsRTSleep(10L);
 			}
 		(*p_INscript)[j].chan = -1; // This wait is over, even if StopPlay was reset otherwise (e.g. by a MIDI Continue message)
 		// The performance resumes at the date of the script, after MIDIsyncDelay milliseconds
 		resume = getClockTime() + (UInt64)(MIDIsyncDelay > 0 ? MIDIsyncDelay : 0) * 1000L;
 		if(resume > (UInt64) date && resume - (UInt64) date > CsRTOrigin) CsRTOrigin = resume - (UInt64) date;
+		PerformanceStopped = FALSE; // Only once CsRTOrigin is right
 		return OK; // Other scripts will be checked at the next call
 		}
 	return OK;
@@ -1364,6 +1378,8 @@ void CsRTMidiNote(int key,int chan,int instance,double date) {
 	e.chan = chan;
 	e.instance = instance;
 	e.velocity = 0;
+	e.type = NORMAL_EVENT;
+	e.status = NoteOn + chan;
 	CsRTMidiPush(&e);
 	return;
 	}
@@ -1386,6 +1402,8 @@ void CsRTMidiTick(int key,int chan,int velocity,double date) {
 	e.chan = chan;
 	e.instance = TB_TICK_INSTANCE; // Routed to the first output if no channel filter accepts its channel (sendMIDIEvent())
 	e.velocity = velocity;
+	e.type = NORMAL_EVENT;
+	e.status = NoteOn + chan;
 	CsRTMidiPush(&e);
 	return;
 	}
@@ -1402,6 +1420,8 @@ void CsRTMidiLight(int key,int chan,int velocity,double date) {
 	e.chan = chan;
 	e.instance = PAD_LIGHT_INSTANCE;
 	e.velocity = velocity;
+	e.type = NORMAL_EVENT;
+	e.status = NoteOn + chan;
 	CsRTMidiPush(&e);
 	return;
 	}
@@ -1410,6 +1430,39 @@ void CsRTMidiLight(int key,int chan,int velocity,double date) {
 int CsRTDumping(void) {
 	// 2026-12-17 TRUE with option --rt-dump
 	return(CsRTDump != NULL);
+	}
+
+
+static void CsRTSendMidiEvent(CsRTMidiEvent* p_e) {
+	unsigned char midiData[4];
+	if(p_e->type == SYSEX_EVENT) {
+		SendSysExMessage(p_e->velocity);
+		return;
+		}
+	midiData[0] = p_e->status;
+	midiData[1] = (p_e->type == NORMAL_EVENT) ? p_e->key : 0;
+	midiData[2] = p_e->velocity;
+	sendMIDIEvent(p_e->instance,0,OUTmidi,0,midiData,(p_e->type == NORMAL_EVENT) ? 3 : ((p_e->type == TWO_BYTE_EVENT) ? 2 : 1),0);
+	return;
+	}
+
+
+void CsRTMidiMessage(MIDI_Event* p_e,double date) {
+	// 2026-12-30 Called by SendToDriver() in real-time Csound, SuperCollider and OSC: MIDI message of a script ("MIDI program", "MIDI controller",
+	// "MIDI decimal send"...) dated 'date' (seconds). It went to the stack of real-time MIDI, which is only read when the console quits, so all
+	// these messages were sent at the end of the performance - fixed by Claude
+	CsRTMidiEvent e;
+	if(!rtMIDI || CsRTSocket == CSRT_NOSOCKET || p_e->type == NULL_EVENT) return; // Not with --rt-dump
+	e.time = date;
+	e.key = p_e->data1;
+	e.chan = p_e->status & 0x0F;
+	e.instance = 0;
+	e.velocity = p_e->data2;
+	e.type = p_e->type;
+	e.status = p_e->status;
+	if(ScriptReceived) CsRTSendMidiEvent(&e); // Instruction received during the performance ("IN On ... do", /bp/script): at once
+	else CsRTMidiPush(&e);
+	return;
 	}
 
 
@@ -1464,7 +1517,6 @@ static void CsRTSendMidiDue(int final) {
 	UInt64 now;
 	double barrier;
 	long sent;
-	unsigned char midiData[4];
 	if(CsRTDump != NULL) {
 		if(final) CsRTDumpMidiUntil(-1.);
 		return;
@@ -1477,10 +1529,7 @@ static void CsRTSendMidiDue(int final) {
 		if(barrier >= 0. && CsRTMidiQueue[sent].time >= barrier - 0.0005) break;
 		// They are delayed by CsoundRTMidiDelay (option --csoundrt-delay), the time of the output buffer of the server, so that they come with the sound
 		if(CsRTDateToClock(CsRTMidiQueue[sent].time + CsoundRTMidiDelay / 1000.) > now) break;
-		midiData[0] = NoteOn + CsRTMidiQueue[sent].chan;
-		midiData[1] = CsRTMidiQueue[sent].key;
-		midiData[2] = CsRTMidiQueue[sent].velocity;
-		if(rtMIDI) sendMIDIEvent(CsRTMidiQueue[sent].instance,0,OUTmidi,0,midiData,3,0);
+		if(rtMIDI) CsRTSendMidiEvent(&CsRTMidiQueue[sent]);
 		else if(CsRTMidiQueue[sent].instance == PAD_LIGHT_INSTANCE) PadLightToOSC(CsRTMidiQueue[sent].chan,CsRTMidiQueue[sent].key,CsRTMidiQueue[sent].velocity); // 2026-12-20
 		sent++;
 		}

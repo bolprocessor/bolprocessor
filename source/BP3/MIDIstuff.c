@@ -366,7 +366,8 @@ int MIDIflush(int quick, int now) {
 				if(eventStack[i].type == NORMAL_EVENT) dataSize = 3;
 				if(eventStack[i].type == RAW_EVENT) dataSize = 1;
 				}
-			if(eventStack[i].type != NULL_EVENT) {
+			if(eventStack[i].type == SYSEX_EVENT) SendSysExMessage((int)eventStack[i].data2); // 2026-12-30
+			else if(eventStack[i].type != NULL_EVENT) {
 				kcurrentinstance =  eventStack[i].instance;
 				i_scale = eventStack[i].scale;
 				time = eventStack[i].time + TimeStopped;
@@ -403,20 +404,25 @@ int WaitNextMIDIevent(long maxdelay) {
 int MaybeWait(unsigned long current_time) {
 	unsigned long time,i;
 	UInt64 time_now;
-	int result;
+	int result,waited;
 	if(FirstNoteOn) time = 0L;
 	else time = current_time;
 	if(MuteNotesOff && !CsoundRT) { // 2026-12-04 Key of "IN Mute ON" received (HandleInputEvent()): the notes sounding are turned off here, in the main thread (by CsRTSendDue() in real-time Csound, SuperCollider and OSC)
 		MuteNotesOff = FALSE;
 		AllNotesOffAllChannels(FALSE);
 		}
+	time_now = getClockTime(); // microseconds. 2026-12-30 Taken before check_stop_instructions(), whose duration was not counted: the notes following a wait came too early - fixed by Claude
 	check_stop_instructions(time); // This may set StopPlay to TRUE
-	time_now = getClockTime(); // microseconds
+	waited = StopPlay || PausePlay;
+	if(waited) PerformanceStopped = TRUE; // 2026-12-30 See WaitCanEnd()
 	i = 0L;
 	while(StopPlay || PausePlay) {
 		// The proper input MIDI event will end this loop, setting StopPlay to FALSE
 		// Or ‘Continue” will be clicked, setting PausePlay to FALSE
-		if((result = stop(1,"Waiting loop")) != OK) return result;
+		if((result = stop(1,"Waiting loop")) != OK) {
+			PerformanceStopped = FALSE;
+			return result;
+			}
 		WaitABit(5); // milliseconds
 		i++;
 		if(i == 50L && ResetNotes && CapturePtr == NULL) {
@@ -424,7 +430,8 @@ int MaybeWait(unsigned long current_time) {
 			AllNotesOffAllChannels(FALSE);
 			}
 		}
-	TimeStopped += (getClockTime() - time_now);
+	if(waited) TimeStopped += (getClockTime() - time_now);
+	PerformanceStopped = FALSE; // Only once TimeStopped is right
 	if((TimeStopped / 10000L) != (Oldtimestopped / 10000L)) {
 		if(TraceMIDIinteraction) BPPrintMessage(0,odInfo,"TimeStopped = %d ms\n",(int) TimeStopped / 1000L);
 		}
@@ -807,7 +814,7 @@ INTERPRET:
 						}
 					thisscripttime = ((*p_INscript)[j]).time + TimeStopped;
 					// We won't verify that velocity (c2) is greater than zero, because a NoteOn with velocity zero can be used as a soundless instruction
-					if(channel == ((*p_INscript)[j]).chan && c1 == ((*p_INscript)[j]).key && time_now > thisscripttime) {
+					if(channel == ((*p_INscript)[j]).chan && c1 == ((*p_INscript)[j]).key && WaitCanEnd(j,time_now > thisscripttime)) {
 						if(TraceMIDIinteraction) {
 							BPPrintMessage(1,odInfo, "[%d] Good NoteOn key #%d, time = %ld ms, this script time = %ld ms\n", j, c1, time_now / 1000L, thisscripttime / 1000L);
 							}
@@ -849,6 +856,45 @@ INTERPRET:
 	return(r);
 	}
 
+int WaitCanEnd(int j,int due) {
+	// 2026-12-30 TRUE if an event received can end the wait #j. 'due' tells whether the date of this wait has been reached according to the clock.
+	// While the performance is stopped, the clock goes on and TimeStopped is only updated at the end, so the waits of the following items, already
+	// computed, looked due as well. The signal expected could then release the wait of the next item (depending on their places in the table)
+	// with the one in progress: -gr.Alan played two turns in a row, the second one together with -gr.Beatrix.
+	// Therefore only the waits that stopped the performance can end while it is stopped - fixed by Claude
+	if(PerformanceStopped) return((*p_INscript)[j].waiting);
+	return(due);
+	}
+
+static int EventBeforeWait(int j) {
+	// 2026-12-30 TRUE if the wait #j must let events of the stack be sent first. When the previous item ended with a synchronisation signal such as
+	// <<C0>>, the wait starting the next item, due at the same date, began before the signal had been sent: two consoles playing in turn
+	// waited for each other forever (-gr.Alan and -gr.Beatrix). These events are:
+	// - those of the previous items
+	// - those stacked before the wait that end a note, or are a note without duration
+	// The other notes dated as the wait are played after it, as before - by Claude
+	long i,k;
+	int type;
+	unsigned long date = (*p_INscript)[j].time;
+	MIDI_Event *p_e,*p_off;
+	for(i = 0; i < eventCount; i++) {
+		p_e = &eventStack[i];
+		if(p_e->order >= (*p_INscript)[j].order || p_e->time < 0 || (unsigned long)p_e->time > date) continue;
+		if(p_e->order < (*p_INscript)[j].itemorder) return(TRUE);
+		if(p_e->type != NORMAL_EVENT) continue;
+		type = p_e->status & 0xF0;
+		if(type == NoteOff || (type == NoteOn && p_e->data2 == 0)) return(TRUE);
+		if(type != NoteOn) continue;
+		for(k = i + 1; k < eventCount; k++) {
+			p_off = &eventStack[k];
+			if(p_off->time != p_e->time || p_off->data1 != p_e->data1 || (p_off->status & 0x0F) != (p_e->status & 0x0F)) continue;
+			type = p_off->status & 0xF0;
+			if(type == NoteOff || (type == NoteOn && p_off->data2 == 0)) return(TRUE);
+			}
+		}
+	return(FALSE);
+	}
+
 int check_stop_instructions(unsigned long time) {
 	int j, instr, mssg;
 	unsigned long thisscripttime;
@@ -873,6 +919,9 @@ int check_stop_instructions(unsigned long time) {
 		thisscripttime = ((*p_INscript)[j]).time + TimeStopped;
 	//	if(TraceMIDIinteraction && ToldStop++ < 5) BPPrintMessage(1,odInfo,"Stop sound? at time %ld ms <= %ld ms as per instruction %d\n",(long)thisscripttime / 1000L,(long)time / 1000L,instr);
 		if(thisscripttime > (time + 200)) continue;
+		if(EventBeforeWait(j)) continue; // 2026-12-30
+		(*p_INscript)[j].waiting = TRUE; // 2026-12-30 See WaitCanEnd()
+		PerformanceStopped = TRUE;
 		StopPlay = TRUE;
 		if(time == 0L) initTime = (UInt64) getClockTime(); // Microseconds
 		if(TraceMIDIinteraction) BPPrintMessage(1,odInfo,"Stopped sound at time %ld ms <= %ld ms as per instruction %d\n",(long)thisscripttime / 1000L,(long)time / 1000L,instr);
@@ -1435,15 +1484,156 @@ int PassOutEvent(int c, int i) {
 	return(YES);
 	}
 
+// 2026-12-30 "MIDI decimal send" and "MIDI hexa send" (_script() and INIT:). SendMIDIstream() was empty and returned MISSED, which stopped the item
+// without a message - fixed by Claude
+
+#define MAXSTREAM 256	// Bytes of a stream
+#define MAXSYSEX 128	// Different SysEx messages sent in a run (data2 of their events is a byte)
+
+static unsigned char* SysExMessage[MAXSYSEX];	// Kept until the console quits, since the same script may be played again
+static int SysExLength[MAXSYSEX];
+static int SysExCount = 0;
+
+static int StreamError(const char* why,const char* line) {
+	BPPrintMessage(0,odError,"=> MIDI data « %s » can't be sent: %s\n",line,why);
+	return(MISSED);
+	}
+
+static int StreamBytes(const char* line,int hexa,unsigned char* data) {
+	// Numbers separated by spaces or commas: 0 to 255, or pairs of hexadecimal digits (F0 7E, F07E or 0xF0). Returns their number, or -1
+	int n,digits,value;
+	const char* p = line;
+	n = 0;
+	while(TRUE) {
+		while(isspace((unsigned char)*p) || *p == ',') p++;
+		if(*p == '\0') break;
+		if(hexa) {
+			if(p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
+			for(digits = 0; isxdigit((unsigned char)p[digits]); digits++);
+			if(digits == 0 || (digits > 1 && digits % 2 != 0) || (p[digits] != '\0' && p[digits] != ',' && !isspace((unsigned char)p[digits]))) {
+				StreamError("it should contain hexadecimal numbers from 00 to FF",line);
+				return(-1);
+				}
+			while(digits > 0) {
+				char pair[3] = {p[0],(digits > 1) ? p[1] : '\0','\0'};
+				if(n >= MAXSTREAM) break;
+				data[n++] = (unsigned char) strtol(pair,NULL,16);
+				p += (digits > 1) ? 2 : 1;
+				digits -= 2;
+				}
+			}
+		else {
+			for(digits = value = 0; isdigit((unsigned char)p[digits]) && digits < 4; digits++) value = 10 * value + p[digits] - '0';
+			if(digits == 0 || value > 255 || (p[digits] != '\0' && p[digits] != ',' && !isspace((unsigned char)p[digits]))) {
+				StreamError("it should contain numbers from 0 to 255",line);
+				return(-1);
+				}
+			if(n < MAXSTREAM) data[n++] = (unsigned char) value;
+			p += digits;
+			}
+		if(n >= MAXSTREAM) {
+			StreamError("it is too long",line);
+			return(-1);
+			}
+		}
+	if(n == 0) StreamError("it is empty",line);
+	return(n > 0 ? n : -1);
+	}
+
+static int SysExNumber(unsigned char* data,int length) {
+	int i;
+	for(i = 0; i < SysExCount; i++)
+		if(SysExLength[i] == length && memcmp(SysExMessage[i],data,length) == 0) return(i);
+	if(SysExCount >= MAXSYSEX || (SysExMessage[SysExCount] = (unsigned char*) malloc(length)) == NULL) return(-1);
+	memcpy(SysExMessage[SysExCount],data,length);
+	SysExLength[SysExCount] = length;
+	return(SysExCount++);
+	}
+
+int SendSysExMessage(int i) {
+	// Called by MIDIflush() at the date of the event
+	static int told = FALSE;
+	if(i < 0 || i >= SysExCount) return(MISSED);
+	if(SendSysExToOutputs(SysExMessage[i],SysExLength[i],FILTERED_OUTPUTS) == 0 && !told) {
+		told = TRUE;
+		BPPrintMessage(0,odWarning,"=> A SysEx message was not sent, because the filter of the MIDI output does not accept « System exclusive »\n");
+		}
+	return(OK);
+	}
+
 int SendMIDIstream(int check,char** p_line,int hexa) {
-	int i,r;
-	long n,time;
+	// Channel messages (running status accepted), SysEx F0 ... F7, and messages of one byte: F6, F8, FA, FB, FC, FE, FF.
+	// They are checked when compiling ('check'), and sent at the date of the script. A MIDI file only receives the channel messages.
+	static int told = FALSE;
+	unsigned char data[MAXSTREAM];
+	char line[MAXLIN+1];
+	int i,j,n,status,size,number,rs,r;
 	MIDI_Event e;
 
-	if((*p_line)[0] == '\0') return(MISSED);
-	i = 0; r = MISSED;
-
-	return(r);
+	if(p_line == NULL) return(MISSED);
+	snprintf(line,sizeof(line),"%s",*p_line);
+	for(i = strlen(line) - 1; i >= 0 && isspace((unsigned char)line[i]); i--) line[i] = '\0';
+	if((n = StreamBytes(line,hexa,data)) < 0) return(MISSED);
+	status = 0;
+	for(i = 0; i < n; i += size) {
+		memset(&e,0,sizeof(e));
+		e.time = Tcurr;
+		rs = 0;
+		number = data[i];
+		if(number == SystemExclusive) {
+			for(j = i + 1; j < n && data[j] < 128; j++);
+			if(j >= n || data[j] != EndSysEx) return(StreamError("a system exclusive message (240, F0) should end with 247 (F7), with numbers below 128 (80) between them",line));
+			size = j - i + 1;
+			status = 0;
+			if(check) continue;
+			if(!rtMIDI) goto NOTINFILE;
+			if((number = SysExNumber(&data[i],size)) < 0) {
+				BPPrintMessage(0,odError,"=> Too many different SysEx messages: « %s » is not sent\n",line);
+				continue;
+				}
+			e.type = SYSEX_EVENT;
+			e.status = SystemExclusive;
+			e.data2 = number;
+			}
+		else if(number > SystemExclusive) {
+			if(number == SongPosition || number == SongSelect || number == 241 || number == 244 || number == 245 || number == EndSysEx || number == 249 || number == 253)
+				return(StreamError("messages 241 to 245, 247, 249 and 253 (F1 to F5, F7, F9 and FD) are not accepted",line));
+			size = 1;
+			if(number == TuneRequest) status = 0; // The others don't interrupt the running status
+			if(check) continue;
+			if(!rtMIDI) goto NOTINFILE;
+			e.type = RAW_EVENT;
+			e.status = number;
+			}
+		else {
+			size = 0;
+			if(number >= 128) {
+				status = number;
+				size = 1;
+				}
+			if(status == 0) return(StreamError("it should start with a status byte, from 128 to 255 (80 to FF)",line));
+			j = i + size; // First data byte
+			number = status & 0xF0;
+			size += (number == ProgramChange || number == ChannelPressure) ? 1 : 2;
+			if(i + size > n || data[j] > 127 || data[i+size-1] > 127) return(StreamError("a message is incomplete",line));
+			if(check) continue;
+			e.status = status;
+			e.data2 = data[i+size-1];
+			if(number == ProgramChange || number == ChannelPressure) e.type = TWO_BYTE_EVENT;
+			else {
+				e.type = NORMAL_EVENT;
+				e.data1 = data[j];
+				}
+			}
+		if((r = SendToDriver(0,0,0,Tcurr * Time_res,0,&rs,&e)) != OK) return(r);
+		continue;
+NOTINFILE:
+		if(MIDIfileOn && !told) {
+			told = TRUE;
+			BPPrintMessage(0,odWarning,"👉 System messages of « MIDI decimal send » and « MIDI hexa send » are only sent in real-time MIDI, not written to MIDI files\n");
+			}
+		}
+	return(OK);
 	}
 
 
@@ -1740,6 +1930,10 @@ int SendToDriver(int kcurrentinstance, int scale, int blockkey, Milliseconds tim
 	// 2026-11-25 Ticks of the time base due before this event are sent first, in chronological order (see TimeBase.c)
 	if((result = TimeBaseSendUntil(time,p_running_status)) != OK) return(result);
 	LastTime = time;
+	if(CsoundRT) { // 2026-12-30 Messages of scripts only: the notes are not sent to MIDI (note 21 of MakeSound())
+		CsRTMidiMessage(p_e,((double) time) / 1000.);
+		return(OK);
+		}
 
 	status = ByteToInt(p_e->status);
 	channel = status % 16;
@@ -2005,6 +2199,7 @@ long SendToStack(MIDI_Event event,Milliseconds time,int kcurrentinstance,int i_s
 	eventStack[count].time = 1000 * time;
 	eventStack[count].instance = kcurrentinstance;
 	eventStack[count].scale = i_scale;
+	eventStack[count].order = EventOrder++;
 	count++;
 	return count;
 	}
