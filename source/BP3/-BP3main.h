@@ -269,6 +269,7 @@ MIDIcode **p_Code;
 char Midiportfilename[MAXNAME];
 char LiveFolder[MAXNAME];
 char UrlToPush[MAXLIN];
+int UrlToPushGiven = FALSE; // 2026-12-30 UrlToPush was given by option --note-url, so the one of the settings file is ignored
 double SpeedRange,Ke,CorrectionFactor;
 unsigned long NumEventsWritten;
 int DeriveFurther,DeriveFurtherKey,DeriveFurtherChan,ResetWeights,NeverResetWeights,

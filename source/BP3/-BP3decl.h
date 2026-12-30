@@ -236,6 +236,7 @@ extern MIDIcode **p_Code;
 extern char Midiportfilename[MAXNAME];
 extern char LiveFolder[MAXNAME];
 extern char UrlToPush[MAXLIN];
+extern int UrlToPushGiven;
 
 extern double SpeedRange,Ke,CorrectionFactor;
 

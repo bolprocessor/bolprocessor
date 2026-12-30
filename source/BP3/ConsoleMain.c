@@ -327,7 +327,7 @@ int main (int argc, char* args[]) {
 				BPPrintMessage(0,odInfo,"\n👉 Entering MIDI notes to send them to the project file…\n");
 				MIDIcapture = rtMIDI = TRUE;
 				if(strlen(UrlToPush) < 1) {
-					BPPrintMessage(0,odError,"=> Open and save the settings of your project to update links!\n");
+					BPPrintMessage(0,odError,"=> No address to send the notes to: use option --note-url\n");
 					result = ABORT;
 					}
 				else {
@@ -971,7 +971,7 @@ const char gOptionList[] =
 	"\n"
 	"  compile:          check the syntax of input files and }ort errors\n"
 	"  templates:        produce templates from the grammar\n"
-	"  enter_notes:        enter notes from a MIDI input device\n"
+	"  enter_notes:        enter notes from a MIDI input device (each one sent to the address given by --note-url)\n"
 	"\n"
 	"FILE-TYPES: Input files are automatically recognized if they use BP's naming\n"
 	"            conventions (either prefixes or extensions).\n"
@@ -989,6 +989,7 @@ const char gOptionList[] =
 	"  -sc fname:        load SuperCollider instrument definitions file 'fname' (format of '-cs' files; instrument NAME is played by SynthDef NAME)\n"
 	"  -wg fname:        create/modify rule weights file 'fname'\n"
 	"  -tb fname:        load time base file 'fname' (ticks superposed to each item, sent to MIDI files and the MIDI output)\n"
+	"  --note-url url:   with enter_notes, address to which each note is sent as 'url?note=NAME'\n"
 	"  --mute-ticks:     don't play the ticks of the time base (the graphics show the beats instead)\n"
 	"\n"
 	"  -in fname:        load interaction file 'fname' (tasks assigned to MIDI messages received in real time)\n"
@@ -1499,6 +1500,15 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 					}
 				else if(strcmp(args[argn], "--show-production") == 0)	{
 					opts->showProduction = TRUE;
+					}
+				else if(strcmp(args[argn], "--note-url") == 0)	{
+					// 2026-12-30 Address to which "enter_notes" sends each note, given by the interface instead of being read in the settings file - Claude
+					if(++argn >= argc || strlen(args[argn]) == 0 || strlen(args[argn]) >= sizeof(UrlToPush)) {
+						BPPrintMessage(0,odError, "\n=> Missing or incorrect address after --note-url\n\n");
+						return ABORT;
+						}
+					strcpy(UrlToPush,args[argn]);
+					UrlToPushGiven = TRUE;
 					}
 				else if(strcmp(args[argn], "--mute-ticks") == 0)	{
 					// 2026-11-25 The ticks of the time base (-tb file) are not played, but still shown in the graphics

@@ -1649,7 +1649,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 	if(MIDIcapture) { // 2026-05-20
 		status = midiData[0] & 0xF0;
 		channel = midiData[0] & 0x0F;
-		if(status == NoteOn) {
+		if(status == NoteOn && midiData[2] > 0) { // 2026-12-30 Velocity 0 is a key released: the note was typed twice - fixed by Claude
 			PrintThisNote(i_scale,key,0,-1,this_key);
 		//    BPPrintMessage(0,odInfo,"%s\n",this_key);
 			send_note(this_key);

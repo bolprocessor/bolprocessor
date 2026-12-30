@@ -1336,7 +1336,7 @@ int LoadSettings(const char *filename, int startup) {
 			strncpy(ParseMode,string_value,sizeof(ParseMode) - 1);
 			ParseMode[sizeof(ParseMode) - 1] = '\0';
 			}
-		else if(strcmp(key,"UrlToPush") == 0) {
+		else if(strcmp(key,"UrlToPush") == 0 && !UrlToPushGiven) {
 			strncpy(UrlToPush,string_value,sizeof(UrlToPush) - 1);
 			UrlToPush[sizeof(UrlToPush) - 1] = '\0';
 			BPPrintMessage(0,odInfo,"UrlToPush: %s\n",UrlToPush);
