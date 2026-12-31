@@ -276,6 +276,8 @@ int IsEmpty(int w) {
 			if(Match(TRUE,p_line,&q,4)) goto NEXTLINE;
 			q = LIGHTS_PREFIX; // 2026-12-29
 			if(Match(TRUE,p_line,&q,4)) goto NEXTLINE;
+			q = SYNTH_PREFIX; // 2026-12-31
+			if(Match(TRUE,p_line,&q,4)) goto NEXTLINE;
 			if(w == wScript || w == wGlossary || w == wInteraction) {
 				// Discard line
 				q = line;

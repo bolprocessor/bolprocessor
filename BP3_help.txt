@@ -65,9 +65,11 @@ In this mode, BP3 is able to respond in real time to MIDI messages that are assi
         IN Param K9 = controller #0 channel 15
 • Interaction files act on the MIDI messages received from the MIDI input of the project.
     Read https://bolprocessor.org/interactions-in-midi-and-csound/#interaction-files-in
-• Changes of parameters are only heard in items produced after them. To hear them
-    quickly, uncheck "Compute while playing" and set a short "Max advance time"
-    (see "Compute while playing").
+• Changes of parameters are only heard in items produced after them.
+    In real-time MIDI, to hear them quickly, uncheck "Compute while playing" and set
+    a short "Max advance time" (see "Compute while playing").
+    In real-time Csound, SuperCollider and OSC, these settings have no effect: changes
+    are heard in the next item.
 • In real-time Csound, SuperCollider and OSC, a controller may set the volume of an
     instrument at once, like a fader, also on the notes sounding:
         IN Volume instrument 1 = controller #48 channel 1
@@ -160,6 +162,17 @@ together with the music. It sends their levels by Art-Net or sACN to an interfac
     127 leaves the levels as in the cues, 0 is dark. A cue without duration lasts 1 s.
 • PAUSE holds the lights, STOP fades them to black, PANIC turns them off at once.
 • Flashing lights may cause seizures. Never use DMX512 to control anything dangerous.
+### Sounds from SyntHub
+Read https://bolprocessor.org/synthub/
+In real-time MIDI, BP3 may load a sound in your synthesizer before a performance.
+• The button "Sounds from SyntHub" (below the MIDI ports) searches https://synthub.org by synthesizer and name.
+    LISTEN plays a recording if there is one. USE THIS SOUND adds the sound to the project.
+• SyntHub shares settings of synthesizers: you need the synthesizer, or a program imitating it.
+    Dexed (free) imitates the Yamaha DX7. The Roland D-50 and D-550 are also supported.
+• The sound is saved as "-sy.NAME", named on top of the grammar or data. SyntHub is then no longer needed.
+• Program changes on the MIDI channel of the sound are not sent, since they would replace it.
+• "No licence declared" means that you may not have the right to distribute the sound.
+
 ### OSC input
 Read https://bolprocessor.org/interactions-in-midi-and-csound/#osc-input
 In real time (real-time MIDI, Csound, SuperCollider or OSC), BP3 may receive OSC messages

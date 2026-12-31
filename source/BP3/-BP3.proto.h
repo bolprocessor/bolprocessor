@@ -499,6 +499,10 @@ int ControllerSysExBytes(const unsigned char*,int,int);
 int FadersRequest(void);
 int CsRTGainsAssigned(void);
 int SendSysExToOutputs(unsigned char*,int,int);
+// SynthSound.c
+int SynthSoundLoad(const char*);
+int SynthSoundSend(void);
+int SynthSoundKeepsProgram(int);
 void SendSysExToControllers(unsigned char*,int);
 void CsRTMidiLight(int,int,int,double);
 int CsRTDumping(void);

@@ -117,6 +117,8 @@ tokenbyte **Encode(t_gram* p_gram,int sequence,int notargument, int igram, int i
 		if(Match(TRUE,pp1,&q,4)) goto FINISHED;
 		q = LIGHTS_PREFIX; // 2026-12-29
 		if(Match(TRUE,pp1,&q,4)) goto FINISHED;
+		q = SYNTH_PREFIX; // 2026-12-31
+		if(Match(TRUE,pp1,&q,4)) goto FINISHED;
 		}
 
 	// for(; (*pp) <= (*pp2);) {  2024-05-24

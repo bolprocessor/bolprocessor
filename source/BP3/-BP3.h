@@ -697,6 +697,7 @@ enum {
 #define wTonality 38
 #define wSuperColliderResources 39	// 2026-11-20 "-sc" files: same format as "-cs" files, read into the same variables
 #define LIGHTS_PREFIX "-li."	// 2026-12-29 "-li.NAME" on top of a grammar or data names the file describing lights and their cues (option -li, DMX.c): the line is skipped - by Claude
+#define SYNTH_PREFIX "-sy."	// 2026-12-31 "-sy.NAME" on top of a grammar or data names the sound loaded in the synthesizer before a performance in real-time MIDI (option -sy, SynthSound.c): the line is skipped - by Claude
 #define PYTHON_PREFIX "-py."	// 2026-11-24 "-py.NAME" on top of a grammar or data names the Python program "NAME.py" receiving real-time OSC (osc_resources), used by the interface only: the console skips the line - by Claude
 // #define wMIDIorchestra 38
 

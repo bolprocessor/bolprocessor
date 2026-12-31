@@ -526,6 +526,9 @@ INITLINE:
 		p = &(*p_line)[0]; q = LIGHTS_PREFIX; // 2026-12-29
 		if((Match(TRUE,p_line,&q,4)) && p_gram->number_gram == 1
 			&& (*(p_gram->p_subgram))[1].number_rule == 0) goto NEXTLINE;
+		p = &(*p_line)[0]; q = SYNTH_PREFIX; // 2026-12-31
+		if((Match(TRUE,p_line,&q,4)) && p_gram->number_gram == 1
+			&& (*(p_gram->p_subgram))[1].number_rule == 0) goto NEXTLINE;
 			
 		needsnumber = FALSE; igram = 0; irul = 0;
 		if(trace_compile_grammar) BPPrintMessage(0,odInfo,"Parsing: %s\n",*p_line);
@@ -670,6 +673,8 @@ int InsertSubgramTypes(t_gram* p_gram) {	// Insert 'ORD', 'RND', etc.
 		q = PYTHON_PREFIX; // 2026-11-24
 		if(Match(TRUE,p_line,&q,4)) goto NEXTLINE;
 		q = LIGHTS_PREFIX; // 2026-12-29
+		if(Match(TRUE,p_line,&q,4)) goto NEXTLINE;
+		q = SYNTH_PREFIX; // 2026-12-31
 		if(Match(TRUE,p_line,&q,4)) goto NEXTLINE;
 	
 		p = &(*p_line)[0];

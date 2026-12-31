@@ -1041,6 +1041,7 @@ const char gOptionList[] =
 	"  --rt-dump outfile:      with --csoundrt, --scrt or --osc: write the messages to file 'outfile' as text, each with its date,\n"
 	"                          instead of sending them, and don't wait for real time (no server is needed: used for tests)\n"
 	"  -li infile:             lights (DMX512): description of the lamps and of their cues, which are the objects having the same names\n"
+	"  -sy infile:             in real-time MIDI, sound loaded in the synthesizer before the performance (system exclusive messages)\n"
 	"  --check-lights infile:  list the incorrect lines of this description, then quit (no action needed)\n"
 	"  --dmx host[:port]:      in real time, send the levels of the lights described by '-li' to this address by Art-Net\n"
 	"                          (default UDP port 6454)\n"
@@ -1158,6 +1159,7 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 	char* thepath;
 	char* new_thepath;
 	const char* lightsfile = NULL;
+	const char* synthfile = NULL; // 2026-12-31
 
 	Seed = 0L;
 	while(argn < argc) {
@@ -1416,6 +1418,14 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 						return ABORT;
 						}
 					}
+				else if(strcmp(args[argn], "-sy") == 0)	{
+					// 2026-12-31 Sound loaded in the synthesizer before the performance, named by "-sy.NAME" on top of a grammar or data (SynthSound.c) - Claude
+					if(++argn < argc) synthfile = args[argn];
+					else {
+						BPPrintMessage(0,odError, "\n=> Missing filename after %s\n\n", args[argn-1]);
+						return ABORT;
+						}
+					}
 				else if(strcmp(args[argn], "--dmx") == 0)	{
 					// 2026-12-29 Address to which the levels of the lights are sent by Art-Net, in real time (DMX.c) - Claude
 					if(++argn >= argc || DMXOption(args[argn]) != OK) {
@@ -1650,6 +1660,8 @@ int ParsePostInitArgs(int argc, char* args[], BPConsoleOpts* opts) {
 		if(rtMIDI) {
 			if((r = MIDIflush(FALSE,FALSE)) != OK) return r;
 			Notify("Real-time MIDI started",0);
+			// 2026-12-31 Sound of the synthesizer. In real-time Csound, SuperCollider and OSC, the notes are not played by MIDI
+			if(synthfile != NULL && !CsoundRT && SynthSoundLoad(synthfile) == OK) SynthSoundSend();
 			}
 		else if(CsoundRT) {
 			// 2026-12-22 No MIDI port connected in real-time Csound, SuperCollider or OSC, which play without MIDI: Notify(...,1) opened a dialog (zenity on Linux, 5 s; MessageBox on Windows) that delayed the performance - fixed by Claude

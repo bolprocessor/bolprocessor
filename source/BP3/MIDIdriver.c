@@ -1577,6 +1577,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			}
 		// 2026-12-04 "IN Mute ON": notes are not sent until "IN Mute OFF" (NoteOffs are, so that no note is left on) - fixed by Claude
 		if(Mute && !lightonly && direction == OUTmidi && status == NoteOn && value > 0) return;
+		if(status == ProgramChange && !lightonly && direction == OUTmidi && SynthSoundKeepsProgram(channel)) return; // 2026-12-31 The sound loaded in the synthesizer is kept (SynthSound.c)
 	//    BPPrintMessage(1,odInfo,"@ key %d, part %d, value = %d\n",key,part,value);
 		PrintThisNote(i_scale,key,0,-1,this_key);
 		//  BPPrintMessage(0,odInfo,"§§ sendMIDIEvent %d %d %d, channel %d, i_scale = %d\n",midiData[0],midiData[1],midiData[2],(channel + 1),i_scale);
