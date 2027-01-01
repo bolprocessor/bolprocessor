@@ -317,6 +317,18 @@ int ListMIDIPorts(void) {
 			CFStringGetCString(endpointName,name,sizeof(name),kCFStringEncodingUTF8);
 			CFRelease(endpointName);
 			BPPrintMessage(0,odInfo,"MIDI input = %d: « %s »\n",(int)i,name);
+			// 2027-01-01 Name of this input in programs made with JUCE, such as Dexed: that of its device comes first (_synthub.php starts copies of Dexed with their own input)
+			{
+			MIDIEntityRef entity = 0;
+			MIDIDeviceRef device = 0;
+			char devicename[MAXNAME];
+			if(MIDIEndpointGetEntity(endpoint,&entity) == noErr && entity != 0 && MIDIEntityGetDevice(entity,&device) == noErr && device != 0
+				&& MIDIObjectGetStringProperty(device,kMIDIPropertyName,&endpointName) == noErr) {
+				CFStringGetCString(endpointName,devicename,sizeof(devicename),kCFStringEncodingUTF8);
+				CFRelease(endpointName);
+				if(strncasecmp(name,devicename,strlen(devicename)) != 0) BPPrintMessage(0,odInfo,"Full name of MIDI input %d: « %s %s »\n",(int)i,devicename,name);
+				}
+			}
 			nin++;
 			}
 		MIDIClientDispose(client);
@@ -1477,7 +1489,10 @@ int ListenToEvents() {
 	}
 
 // 2026-12-17 A SysEx message sent to the controller outputs (ControllerOutput[], see PadGroups.c), e.g. the request of the positions of the faders
+static int SysExPart = 0; // 2027-01-01 If > 0, only the outputs whose filter accepts this part receive the message (SendSysExToPart())
+
 static int SysExSkipsOutput(int index,int controllers) {
+	if(SysExPart > 0 && SysExPart <= MAXPARTS && MIDIpartFilter[index][SysExPart - 1] == '0') return(TRUE);
 	if(MIDIoutputMissing[index]) return(TRUE);
 	if(controllers == TRUE) return(!ControllerOutput[index]);
 	if(PadLightOutput[index]) return(TRUE);
@@ -1532,6 +1547,24 @@ int SendSysExToOutputs(unsigned char* data,int length,int controllers) {
 	return(n);
 	}
 
+int SendSysExToPart(unsigned char* data,int length,int part) {
+	// 2027-01-01 Sound of a synthesizer (SynthSound.c): to the outputs playing this part, or to all outputs if 'part' is 0. Returns the number of outputs
+	int n;
+	SysExPart = part;
+	n = SendSysExToOutputs(data,length,FALSE);
+	SysExPart = 0;
+	return(n);
+	}
+
+int SysExGoesToPart(int index,int part) {
+	// 2027-01-01 TRUE if this output receives the messages sent by SendSysExToPart()
+	int skip;
+	SysExPart = part;
+	skip = SysExSkipsOutput(index,FALSE);
+	SysExPart = 0;
+	return(!skip);
+	}
+
 void SendSysExToControllers(unsigned char* data,int length) {
 	SendSysExToOutputs(data,length,TRUE);
 	return;
@@ -1546,7 +1579,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 	unsigned long clocktime;
 	UInt64 time_now;
 	int correction = 0;
-	int tickfallback = FALSE;
+	int tickfallback = FALSE, programchange = FALSE;
 	// 2026-12-17 Lights of the pads of a group (PadGroups.c): only to the outputs of the lights (PadLightOutput[]), which receive nothing else
 	int lightonly = (kcurrentinstance == PAD_LIGHT_INSTANCE);
 	if(lightonly && direction == OUTmidi && dataSize == 3) PadLightToOSC(midiData[0] & 0x0F,midiData[1],midiData[2]); // 2026-12-20 Also by OSC (TouchOSC)
@@ -1577,7 +1610,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			}
 		// 2026-12-04 "IN Mute ON": notes are not sent until "IN Mute OFF" (NoteOffs are, so that no note is left on) - fixed by Claude
 		if(Mute && !lightonly && direction == OUTmidi && status == NoteOn && value > 0) return;
-		if(status == ProgramChange && !lightonly && direction == OUTmidi && SynthSoundKeepsProgram(channel)) return; // 2026-12-31 The sound loaded in the synthesizer is kept (SynthSound.c)
+		programchange = (status == ProgramChange && !lightonly && direction == OUTmidi); // 2026-12-31 The sound loaded in the synthesizer is kept (SynthSound.c)
 	//    BPPrintMessage(1,odInfo,"@ key %d, part %d, value = %d\n",key,part,value);
 		PrintThisNote(i_scale,key,0,-1,this_key);
 		//  BPPrintMessage(0,odInfo,"§§ sendMIDIEvent %d %d %d, channel %d, i_scale = %d\n",midiData[0],midiData[1],midiData[2],(channel + 1),i_scale);
@@ -1772,6 +1805,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 				if(!tickfallback && !MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
 				if(tickfallback && index > 0) continue; // Ticks blocked by all channel filters: first output only
 				if(part > 0 && MIDIpartFilter[index][part - 1] == '0') continue;
+				if(programchange && SynthSoundKeepsProgram(index,midiData[0] & 0x0F)) continue;
 				if(!MIDImicrotonality && !PassOutEvent(status,index)) continue;
 				if(direction == INmidi && !PassInEvent(status,index)) continue;
 				MIDISend(targetPort, MIDIoutputdestination[index], &packetList);
@@ -1806,6 +1840,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 			if(!MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
 // BPPrintMessage(0,odInfo,"2) MIDI event time = %ld ms, status = %ld, key %ld, velocity = %ld channel = %d\n",(long)time/1000L,(long)status,(long)key,(long)value,channel);
 			if(part > 0 && MIDIpartFilter[index][part - 1] == '0') continue;
+				if(programchange && SynthSoundKeepsProgram(index,midiData[0] & 0x0F)) continue;
 			if(!MIDImicrotonality && !PassOutEvent(status, index)) continue;
 			if(direction == INmidi && !PassInEvent(status,index)) continue;
 			if(dataSize <= 3) {
@@ -1898,6 +1933,7 @@ void sendMIDIEvent(int kcurrentinstance,int i_scale,int direction,int blockkey,u
 				if(!tickfallback && !MIDImicrotonality && channel >= 0 && channel < MAXCHAN && MIDIchannelFilter[index][channel] == '0') continue;
 				if(tickfallback && index > 0) continue; // Ticks blocked by all channel filters: first output only
 				if(part > 0 && MIDIpartFilter[index][part - 1] == '0') continue;
+				if(programchange && SynthSoundKeepsProgram(index,midiData[0] & 0x0F)) continue;
 				if(!MIDImicrotonality && !PassOutEvent(status,index)) continue;
 				if(direction == INmidi && !PassInEvent(status,index)) continue;
 				}

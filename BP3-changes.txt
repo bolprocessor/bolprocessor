@@ -7,11 +7,11 @@ Geeks can also read the "to-do" file:
 https://raw.githubusercontent.com/bolprocessor/bolprocessor/graphics-for-BP3/BP3-To-Do.txt
 
 -----
-2026-12-30 -> 2026-12-31 (version 3.8.4)
+2026-12-30 -> 2027-01-01 (version 3.8.4)
 This version can control the lights of a stage while it plays music in real time (DMX512 protocol):
 https://bolprocessor.org/lights-dmx/
 
-SyntHub is a new output option:
+SyntHub is a new output option, with several instruments on the same project:
 https://bolprocessor.org/synthhub/
 
 Many "small bugs" have been fixed.

@@ -164,13 +164,22 @@ together with the music. It sends their levels by Art-Net or sACN to an interfac
 • Flashing lights may cause seizures. Never use DMX512 to control anything dangerous.
 ### Sounds from SyntHub
 Read https://bolprocessor.org/synthub/
-In real-time MIDI, BP3 may load a sound in your synthesizer before a performance.
-• The button "Sounds from SyntHub" (below the MIDI ports) searches https://synthub.org by synthesizer and name.
-    LISTEN plays a recording if there is one. USE THIS SOUND adds the sound to the project.
+In real-time MIDI, BP3 may load sounds in your synthesizers before a performance.
 • SyntHub shares settings of synthesizers: you need the synthesizer, or a program imitating it.
     Dexed (free) imitates the Yamaha DX7. The Roland D-50 and D-550 are also supported.
-• The sound is saved as "-sy.NAME", named on top of the grammar or data. SyntHub is then no longer needed.
-• Program changes on the MIDI channel of the sound are not sent, since they would replace it.
+• The button "Sounds from SyntHub" (below the MIDI ports) searches https://synthub.org by synthesizer and name.
+    LISTEN plays a recording if there is one. DOWNLOAD saves the sound as an instrument, e.g. "Koto_2_DX7.txt".
+• CREATE A SETUP makes a file "-sy.NAME", named on top of the grammar or data. EDIT opens it.
+    It gives an instrument to each part, e.g. "Part 1 = Koto_2_DX7".
+• Several instruments: {_part(1) C5 D5, _part(2) C3 G3}
+    Each part needs its own MIDI output: see the button "GIVE EACH PART ITS OWN OUTPUT". Notes without _part() go to all outputs.
+• PLAY and PRODUCE start Dexed if it is needed and not running (not on Linux with XAMPP).
+    Dexed plays a single sound: a copy is started for each instrument, with its own virtual MIDI port.
+    To change this, or tell where Dexed is: section "Dexed" of the window "Sounds from SyntHub".
+    Dexed on Linux: https://bolprocessor.org/synthub/#dexed-on-linux
+• Program changes are not sent to the MIDI output and channel of an instrument, since they would replace its sound.
+• Instruments and setups are in folder "synthub_resources_private", which is not distributed.
+    Somebody receiving your project must choose the sounds again.
 • "No licence declared" means that you may not have the right to distribute the sound.
 
 ### OSC input
@@ -822,6 +831,7 @@ Sets current Csound instrument to x.
 Sets current part of code to x.
 • A part is generally sent to specific MIDI instrument(s), as instructed by the MIDI output filters on the interface.
 • Range of x is 1..30
+• In real-time MIDI, a setup of synthesizers may give an instrument to each part: see "Sounds from SyntHub".
 • Read https://bolprocessor.org/real-time-midi/#the-part-command
 ### _vel(x) [Performance control]
 Sets velocity of following "sound-object" to x.

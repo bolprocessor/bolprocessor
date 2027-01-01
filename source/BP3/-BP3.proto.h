@@ -502,7 +502,9 @@ int SendSysExToOutputs(unsigned char*,int,int);
 // SynthSound.c
 int SynthSoundLoad(const char*);
 int SynthSoundSend(void);
-int SynthSoundKeepsProgram(int);
+int SynthSoundKeepsProgram(int,int);
+int SendSysExToPart(unsigned char*,int,int);
+int SysExGoesToPart(int,int);
 void SendSysExToControllers(unsigned char*,int);
 void CsRTMidiLight(int,int,int,double);
 int CsRTDumping(void);
