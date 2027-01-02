@@ -171,6 +171,7 @@ In real-time MIDI, BP3 may load sounds in your synthesizers before a performance
     LISTEN plays a recording if there is one. DOWNLOAD saves the sound as an instrument, e.g. "Koto_2_DX7.txt".
 • CREATE A SETUP makes a file "-sy.NAME", named on top of the grammar or data. EDIT opens it.
     It gives an instrument to each part, e.g. "Part 1 = Koto_2_DX7".
+    "Show/hide synth instruments" lists the instrument and the MIDI output of each part.
 • Several instruments: {_part(1) C5 D5, _part(2) C3 G3}
     Each part needs its own MIDI output: see the button "GIVE EACH PART ITS OWN OUTPUT". Notes without _part() go to all outputs.
 • PLAY and PRODUCE start Dexed if it is needed and not running (not on Linux with XAMPP).
