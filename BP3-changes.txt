@@ -14,6 +14,8 @@ https://bolprocessor.org/lights-dmx/
 SyntHub is a new output option, with several instruments on the same project:
 https://bolprocessor.org/synthhub/
 
+Compressed MusicXML files ("mxl") are now imported. BP3 also calculates the most likely metronom value to minimise the number of _tempo() statements.
+
 Many "small bugs" have been fixed.
 
 Don't forget to update the PHP interface:

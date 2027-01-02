@@ -43,7 +43,7 @@
 • A grammar is the formal description of a process producing musical text scores which BP3 is able
     to play.  Open for instance '-gr.Mozart' and click PRODUCE ITEM(S).
 • A script ('+sc' file) is a sequence of instructions performing operations automatically.
-• MIDI files and MusicXML scores can be imported to data projects.
+• MIDI files and MusicXML scores (.musicxml, .xml, or compressed .mxl) can be imported to data projects.
 • MIDI files and Csound scores can be imported to create "sound-object prototypes".
 • BP3 responds to input MIDI messages.  See "Interactive mode" and https://bolprocessor.org/real-time-midi/
 ### Interactive mode
@@ -168,6 +168,7 @@ In real-time MIDI, BP3 may load sounds in your synthesizers before a performance
 • SyntHub shares settings of synthesizers: you need the synthesizer, or a program imitating it.
     Dexed (free) imitates the Yamaha DX7. The Roland D-50 and D-550 are also supported.
 • The button "Sounds from SyntHub" (below the MIDI ports) searches https://synthub.org by synthesizer and name.
+    SyntHub needs your (free) account: paste your personal address at the bottom of the window.
     LISTEN plays a recording if there is one. DOWNLOAD saves the sound as an instrument, e.g. "Koto_2_DX7.txt".
 • CREATE A SETUP makes a file "-sy.NAME", named on top of the grammar or data. EDIT opens it.
     It gives an instrument to each part, e.g. "Part 1 = Koto_2_DX7".
